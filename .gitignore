@@ -1,2 +1,5 @@
 .env
 *.toml
+.vscode/settings.json
+*.pyc
+__pycache__/
