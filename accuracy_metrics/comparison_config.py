@@ -1,4 +1,3 @@
-from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 import tomllib
@@ -122,34 +121,19 @@ class Settings:
     iw_prefix: str = "IW_"
     iw_date_column: str = "date"
 
-def load_settings(path: Path) -> Settings:
-    with path.open("rb") as stream:
-        raw = tomllib.load(stream)
 
-    if set(raw) != {"input", "cleaning", "comparisons", "plotting"}:
-        raise ValueError("Expected input, cleaning, comparisons, and plotting sections")
-    
-    plotting = raw["plotting"]
-    if not isinstance(plotting, dict) or set(plotting) != {"dpi", "colors"}:
-        raise ValueError("plotting must contain only dpi and colors")
-
-    dpi = plotting["dpi"]
-    if type(dpi) is not int or dpi <= 0:
-        raise ValueError("plotting.dpi must be a positive integer")
-
-    colors = plotting["colors"]
-    if not isinstance(colors, dict) or set(colors) != {"HyWater", "Sensor", "IrriWatch"}:
-        raise ValueError("plotting.colors requires HyWater, Sensor, and IrriWatch")
-    if not all(isinstance(color, str) and is_color_like(color) for color in colors.values()):
-        raise ValueError("plotting.colors values must be valid Matplotlib colors")
-
-    inputs = raw["input"]
+def _parse_input(inputs: dict) -> dict:
     expected_inputs = {
-        "hw_prefix", "sensor_prefixes",
-        "hw_date_column", "sensor_date_column",
+        "hw_prefix",
+        "sensor_prefixes",
+        "hw_date_column",
+        "sensor_date_column",
     }
     optional_inputs = {"include_iw", "iw_prefix", "iw_date_column"}
-    if not expected_inputs.issubset(inputs) or set(inputs) - expected_inputs - optional_inputs:
+    if (
+        not expected_inputs.issubset(inputs)
+        or set(inputs) - expected_inputs - optional_inputs
+    ):
         raise ValueError(
             f"input requires {sorted(expected_inputs)}; "
             f"optional keys are {sorted(optional_inputs)}"
@@ -158,18 +142,15 @@ def load_settings(path: Path) -> Settings:
     include_iw = inputs.get("include_iw", False)
     if not isinstance(include_iw, bool):
         raise ValueError("input.include_iw must be true or false")
+
     iw_prefix = inputs.get("iw_prefix", "IW_")
     iw_date_column = inputs.get("iw_date_column", "date")
-    for key, value in (("iw_prefix", iw_prefix), ("iw_date_column", iw_date_column)):
+    for key, value in (
+        ("iw_prefix", iw_prefix),
+        ("iw_date_column", iw_date_column),
+    ):
         if not isinstance(value, str) or not value.strip():
             raise ValueError(f"input.{key} must be a nonempty string")
-
-    if set(raw["cleaning"]) != {"duplicate_dates"}:
-        raise ValueError("cleaning must contain only duplicate_dates")
-
-    duplicate_dates = raw["cleaning"]["duplicate_dates"]
-    if duplicate_dates not in {"error", "mean"}:
-        raise ValueError("duplicate_dates must be 'error' or 'mean'")
 
     for key in ("hw_prefix", "hw_date_column", "sensor_date_column"):
         if not isinstance(inputs[key], str) or not inputs[key].strip():
@@ -183,29 +164,65 @@ def load_settings(path: Path) -> Settings:
     ):
         raise ValueError("sensor_prefixes must be a nonempty list of strings")
 
-    comparisons = []
+    return {
+        "hw_prefix": inputs["hw_prefix"],
+        "sensor_prefixes": tuple(prefixes),
+        "hw_date_column": inputs["hw_date_column"],
+        "sensor_date_column": inputs["sensor_date_column"],
+        "include_iw": include_iw,
+        "iw_prefix": iw_prefix,
+        "iw_date_column": iw_date_column,
+    }
 
+def load_settings(path: Path) -> Settings:
+    with path.open("rb") as stream:
+        raw = tomllib.load(stream)
+
+    if set(raw) != {"input", "cleaning", "comparisons", "plotting"}:
+        raise ValueError(
+            "Expected input, cleaning, comparisons, and plotting sections"
+        )
+
+    plotting = raw["plotting"]
+    if not isinstance(plotting, dict) or set(plotting) != {"dpi", "colors"}:
+        raise ValueError("plotting must contain only dpi and colors")
+
+    dpi = plotting["dpi"]
+    if type(dpi) is not int or dpi <= 0:
+        raise ValueError("plotting.dpi must be a positive integer")
+
+    colors = plotting["colors"]
+    if not isinstance(colors, dict) or set(colors) != {
+        "HyWater", "Sensor", "IrriWatch"
+    }:
+        raise ValueError("plotting.colors requires HyWater, Sensor, and IrriWatch")
+    if not all(
+        isinstance(color, str) and is_color_like(color)
+        for color in colors.values()
+    ):
+        raise ValueError("plotting.colors values must be valid Matplotlib colors")
+
+    inputs = _parse_input(raw["input"])
+
+    if set(raw["cleaning"]) != {"duplicate_dates"}:
+        raise ValueError("cleaning must contain only duplicate_dates")
+    duplicate_dates = raw["cleaning"]["duplicate_dates"]
+    if duplicate_dates not in {"error", "mean"}:
+        raise ValueError("duplicate_dates must be 'error' or 'mean'")
+
+    comparisons = []
     for item in raw["comparisons"]:
         values = dict(item)
-
         if isinstance(values.get("baseline_date"), str):
-            values["baseline_date"] = date.fromisoformat(
-                values["baseline_date"]
-            )
+            values["baseline_date"] = date.fromisoformat(values["baseline_date"])
 
         baselines = values.get("baseline_dates", {})
         if not isinstance(baselines, dict):
-            raise ValueError(
-                "baseline_dates must be a field-to-date table"
-            )
-
+            raise ValueError("baseline_dates must be a field-to-date table")
         values["baseline_dates"] = {
-            field_id: date.fromisoformat(value)
-            if isinstance(value, str)
-            else value
+            field_id: date.fromisoformat(value) if isinstance(value, str) else value
             for field_id, value in baselines.items()
         }
-
         comparisons.append(Comparison(**values))
 
     if not comparisons:
@@ -214,15 +231,9 @@ def load_settings(path: Path) -> Settings:
         raise ValueError("Comparison names must be unique")
 
     return Settings(
-        hw_prefix=inputs["hw_prefix"],
-        sensor_prefixes=tuple(prefixes),
-        hw_date_column=inputs["hw_date_column"],
-        sensor_date_column=inputs["sensor_date_column"],
+        **inputs,
         duplicate_dates=duplicate_dates,
         comparisons=tuple(comparisons),
-        include_iw=include_iw,
-        iw_prefix=iw_prefix,
-        iw_date_column=iw_date_column,
         dpi=dpi,
         colors=dict(colors),
     )

@@ -1,5 +1,8 @@
 import numpy as np
 import pandas as pd
+import logging
+
+logger = logging.getLogger(__name__)
 
 
 def rmse(model: pd.Series, measured: pd.Series) -> float:
@@ -33,10 +36,15 @@ def relative_accuracy(
     if not np.isfinite(measured.to_numpy(dtype=float)).all():
         raise ValueError("Measured values must be finite")
 
-    if measured.eq(0).any():
-        raise ValueError("Relative accuracy is undefined for zero measurements")
+    zero_measurements = measured.eq(0)
+    if zero_measurements.any():
+        logger.warning(
+            "Skipping percentage metrics for %d zero measurements",
+            int(zero_measurements.sum()),
+        )
 
-    return 100 * (1 - (model - measured).abs() / measured.abs())
+    denominator = measured.abs().replace(0, np.nan)
+    return 100 * (1 - (model - measured).abs() / denominator)
 
 def mape( model: pd.Series,
     measured: pd.Series,

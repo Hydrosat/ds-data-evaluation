@@ -90,6 +90,14 @@ def save_variable_plot(
         )
         return None
 
+    if comparison.mode == "cumulative":
+        end = min(model.index[-1], measured.index[-1])
+        hw = hw.sort_index().loc[:end]
+        sensor = sensor.sort_index().loc[:end]
+        measured = measured.loc[:end]
+        if iw is not None:
+            iw = iw.sort_index().loc[:end]
+    
     plot_comparison = comparison
     if comparison.mode == "interval":
         covered_readings = measured.loc[model.index[0]:model.index[-1]]
@@ -126,13 +134,22 @@ def save_variable_plot(
                     )
                     iw = None
 
-    model = prepare_series(
-        hw, comparison.hw_representation, plot_comparison
-    )
-    if comparison.sensor_representation != "cumulative":
-        measured = prepare_series(
-            sensor, comparison.sensor_representation, plot_comparison
+    try:
+        model = prepare_series(
+            hw, comparison.hw_representation, plot_comparison
         )
+        if comparison.sensor_representation != "cumulative":
+            measured = prepare_series(
+                sensor, comparison.sensor_representation, plot_comparison
+            )
+    except IncompleteDailyIncrementsError as error:
+        logger.warning(
+            "%s / %s: skipping plot; %s; retaining calculated metrics",
+            field_id,
+            comparison.name,
+            error,
+        )
+        return None
 
     iw_values = None
     if iw is not None:

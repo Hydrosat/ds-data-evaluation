@@ -1,34 +1,9 @@
-import matplotlib
-matplotlib.use("Agg")
-
-import matplotlib.pyplot as plt
-import matplotlib.dates as mdates
 import pandas as pd
+import numpy as np
+import logging
+from pathlib import Path
 
-def read_csv(path, date_column):
-    """Read CSV using its source-specific date column."""
-    if path is None or not path.exists():
-        return pd.DataFrame()
-
-    df = pd.read_csv(path, low_memory=False)
-
-    if date_column not in df.columns:
-        print(f"Missing date column in {path.name}")
-        return pd.DataFrame()
-
-    df["date"] = (
-        pd.to_datetime(df[date_column], errors="coerce", utc=True)
-        .dt.tz_localize(None)
-        .dt.normalize()
-    )
-
-    df = df.dropna(subset=["date"]).sort_values("date")
-
-    if df["date"].duplicated().any():
-        print(f"Duplicate dates in {path.name}; skipping")
-        return pd.DataFrame()
-
-    return df.set_index("date")
+logger = logging.getLogger(__name__)
 
 
 def find_file(folder, prefix):
@@ -70,13 +45,6 @@ def sensor_series(df, prefix):
 
     return result
 
-
-import logging
-from pathlib import Path
-
-logger = logging.getLogger(__name__)
-
-
 def find_source_file(
     folder: Path,
     prefixes: tuple[str, ...],
@@ -115,13 +83,44 @@ def iter_matching_file_pairs(input_dir: Path):
 
         yield field_dir.name, hw_file, sensor_file
 
-def read_daily_csv(path, date_column):
-    df = pd.read_csv(path)
-    if date_column not in df.columns:
-        raise KeyError(f"{date_column!r} not found in {path}")
-    df[date_column] = (
-        pd.to_datetime(df[date_column], errors="coerce", utc=True)
-        .dt.tz_localize(None)
-        .dt.normalize()
+def read_clean_csv(
+    path: Path,
+    date_column: str,
+    numeric_columns: list[str],
+    duplicate_dates: str,
+) -> pd.DataFrame:
+    raw = pd.read_csv(path)
+
+    if date_column not in raw.columns:
+        raise ValueError(f"{path}: missing date column {date_column!r}")
+
+    numeric_columns = [
+        column for column in numeric_columns
+        if column in raw.columns
+    ]
+    dates = pd.to_datetime(raw[date_column], errors="coerce", utc=True)
+    if dates.isna().any():
+        raise ValueError(f"{path}: {dates.isna().sum()} invalid or missing dates")
+
+    clean = raw[numeric_columns].apply(pd.to_numeric, errors="coerce")
+
+    invalid_numbers = raw[numeric_columns].notna() & clean.isna()
+    if invalid_numbers.any().any():
+        raise ValueError(f"{path}: nonnumeric values in selected columns")
+
+    if np.isinf(clean.to_numpy(dtype=float)).any():
+        raise ValueError(f"{path}: infinite values in selected columns")
+
+    clean.index = pd.DatetimeIndex(
+        dates.dt.tz_convert(None).dt.normalize()
     )
-    return df.dropna(subset=[date_column]).set_index(date_column)
+    clean.index.name = "Date"
+
+    if clean.index.has_duplicates:
+        if duplicate_dates == "error":
+            raise ValueError(f"{path}: duplicate daily dates")
+        if duplicate_dates != "mean":
+            raise ValueError(f"Unsupported duplicate policy: {duplicate_dates}")
+        clean = clean.groupby(level=0).mean()
+
+    return clean.sort_index()

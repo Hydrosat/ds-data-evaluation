@@ -1,14 +1,12 @@
 import logging
 from pathlib import Path
-import numpy as np
 import pandas as pd
 
 from accuracy_metrics.accuracy_metrics import relative_accuracy, mape
 from plotting.accuracy_plots import save_cumulative_plot, save_variable_plot
 from accuracy_metrics.comparison import prepare_comparison
 from accuracy_metrics.comparison_config import Settings, resolve_comparison
-from accuracy_metrics.loaders import find_source_file
-
+from accuracy_metrics.loaders import find_source_file, read_clean_csv
 
 logger = logging.getLogger(__name__)
 
@@ -23,48 +21,6 @@ def find_csv(folder: Path, prefixes: tuple[str, ...]) -> Path:
         )
 
     return path
-
-def read_clean_csv(
-    path: Path,
-    date_column: str,
-    numeric_columns: list[str],
-    duplicate_dates: str,
-) -> pd.DataFrame:
-    raw = pd.read_csv(path)
-
-    if date_column not in raw.columns:
-        raise ValueError(f"{path}: missing date column {date_column!r}")
-
-    numeric_columns = [
-        column for column in numeric_columns
-        if column in raw.columns
-    ]
-    dates = pd.to_datetime(raw[date_column], errors="coerce", utc=True)
-    if dates.isna().any():
-        raise ValueError(f"{path}: {dates.isna().sum()} invalid or missing dates")
-
-    clean = raw[numeric_columns].apply(pd.to_numeric, errors="coerce")
-
-    invalid_numbers = raw[numeric_columns].notna() & clean.isna()
-    if invalid_numbers.any().any():
-        raise ValueError(f"{path}: nonnumeric values in selected columns")
-
-    if np.isinf(clean.to_numpy(dtype=float)).any():
-        raise ValueError(f"{path}: infinite values in selected columns")
-
-    clean.index = pd.DatetimeIndex(
-        dates.dt.tz_convert(None).dt.normalize()
-    )
-    clean.index.name = "Date"
-
-    if clean.index.has_duplicates:
-        if duplicate_dates == "error":
-            raise ValueError(f"{path}: duplicate daily dates")
-        if duplicate_dates != "mean":
-            raise ValueError(f"Unsupported duplicate policy: {duplicate_dates}")
-        clean = clean.groupby(level=0).mean()
-
-    return clean.sort_index()
 
 
 def run_accuracy(
@@ -149,8 +105,11 @@ def run_accuracy(
 
             # Continue with the existing accuracy calculation.
             aligned["SAT_Accuracy"] = relative_accuracy(
-                    aligned["Model"], aligned["Measured"]
-                    )
+                aligned["Model"], aligned["Measured"]
+            )
+            aligned["MAPE"] = mape(
+                aligned["Model"], aligned["Measured"]
+            )
             aligned["Field_ID"] = folder.name
             aligned["Comparison"] = item.name
             aligned["Mode"] = item.mode
@@ -202,14 +161,6 @@ def run_accuracy(
                 if cumulative_path is not None:
                     paths[f"plot:{folder.name}:{item.name}:cumulative"] = cumulative_path
 
-            aligned["MAPE"] = mape(
-                aligned["Model"], aligned["Measured"]
-            )
-            aligned["Field_ID"] = folder.name
-            aligned["Comparison"] = item.name
-            aligned["Mode"] = item.mode
-            observation_frames.append(aligned.reset_index(names="Date"))
-
     if observation_frames:
         observations = pd.concat(observation_frames, ignore_index=True)
     else:
@@ -233,7 +184,8 @@ def run_accuracy(
             ["Field_ID", "Comparison", "Mode"], as_index=False
         )
         .agg(
-            Observations_Used=("SAT_Accuracy", "count"),
+            SAT_Observations_Used=("SAT_Accuracy", "count"),
+            MAPE_Observations_Used=("MAPE", "count"),
             Mean_SAT_Accuracy=("SAT_Accuracy", "mean"),
             Mean_MAPE=("MAPE", "mean"),
         )
