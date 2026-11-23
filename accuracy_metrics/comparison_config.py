@@ -123,6 +123,9 @@ class Settings:
 
 
 def _parse_input(inputs: dict) -> dict:
+    if not isinstance(inputs, dict):
+        raise ValueError("input must be a TOML table")
+    
     expected_inputs = {
         "hw_prefix",
         "sensor_prefixes",
@@ -174,16 +177,7 @@ def _parse_input(inputs: dict) -> dict:
         "iw_date_column": iw_date_column,
     }
 
-def load_settings(path: Path) -> Settings:
-    with path.open("rb") as stream:
-        raw = tomllib.load(stream)
-
-    if set(raw) != {"input", "cleaning", "comparisons", "plotting"}:
-        raise ValueError(
-            "Expected input, cleaning, comparisons, and plotting sections"
-        )
-
-    plotting = raw["plotting"]
+def _parse_plotting(plotting: dict) -> dict:
     if not isinstance(plotting, dict) or set(plotting) != {"dpi", "colors"}:
         raise ValueError("plotting must contain only dpi and colors")
 
@@ -202,16 +196,17 @@ def load_settings(path: Path) -> Settings:
     ):
         raise ValueError("plotting.colors values must be valid Matplotlib colors")
 
-    inputs = _parse_input(raw["input"])
+    return {"dpi": dpi, "colors": dict(colors)}
 
-    if set(raw["cleaning"]) != {"duplicate_dates"}:
-        raise ValueError("cleaning must contain only duplicate_dates")
-    duplicate_dates = raw["cleaning"]["duplicate_dates"]
-    if duplicate_dates not in {"error", "mean"}:
-        raise ValueError("duplicate_dates must be 'error' or 'mean'")
+
+def _parse_comparisons(items: list[dict]) -> tuple[Comparison, ...]:
+    if not isinstance(items, list) or not items:
+        raise ValueError("comparisons must be a nonempty array of TOML tables")
 
     comparisons = []
-    for item in raw["comparisons"]:
+    for item in items:
+        if not isinstance(item, dict):
+            raise ValueError("Each comparison must be a TOML table")
         values = dict(item)
         if isinstance(values.get("baseline_date"), str):
             values["baseline_date"] = date.fromisoformat(values["baseline_date"])
@@ -225,17 +220,36 @@ def load_settings(path: Path) -> Settings:
         }
         comparisons.append(Comparison(**values))
 
-    if not comparisons:
-        raise ValueError("At least one comparison is required")
     if len({item.name for item in comparisons}) != len(comparisons):
         raise ValueError("Comparison names must be unique")
+    return tuple(comparisons)
+
+def load_settings(path: Path) -> Settings:
+    with path.open("rb") as stream:
+        raw = tomllib.load(stream)
+
+    if set(raw) != {"input", "cleaning", "comparisons", "plotting"}:
+        raise ValueError(
+            "Expected input, cleaning, comparisons, and plotting sections"
+        )
+
+    plotting = _parse_plotting(raw["plotting"])
+    
+    inputs = _parse_input(raw["input"])
+
+    if set(raw["cleaning"]) != {"duplicate_dates"}:
+        raise ValueError("cleaning must contain only duplicate_dates")
+    duplicate_dates = raw["cleaning"]["duplicate_dates"]
+    if duplicate_dates not in {"error", "mean"}:
+        raise ValueError("duplicate_dates must be 'error' or 'mean'")
+
+    comparisons = _parse_comparisons(raw["comparisons"])
 
     return Settings(
         **inputs,
+        **plotting,
         duplicate_dates=duplicate_dates,
-        comparisons=tuple(comparisons),
-        dpi=dpi,
-        colors=dict(colors),
+        comparisons=comparisons,
     )
 
 def resolve_comparison(
