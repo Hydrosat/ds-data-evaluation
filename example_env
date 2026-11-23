@@ -1,0 +1,5 @@
+## !!!!RENAME THIA FILE TO .env
+
+INPUT_FOLDER=/absolute/path/to/input
+OUTPUT_FOLDER=/absolute/path/to/output
+CONFIG_TOML=/absolute/path/to/ds-data-evaluation/config.toml
