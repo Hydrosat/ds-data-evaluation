@@ -3,6 +3,7 @@ from datetime import date
 from pathlib import Path
 import tomllib
 from dataclasses import dataclass, field, replace
+from matplotlib.colors import is_color_like
 
 @dataclass(frozen=True)
 class Comparison:
@@ -115,17 +116,32 @@ class Settings:
     sensor_date_column: str
     duplicate_dates: str
     comparisons: tuple[Comparison, ...]
+    dpi: int
+    colors: dict[str, str]
     include_iw: bool = False
     iw_prefix: str = "IW_"
     iw_date_column: str = "date"
-
 
 def load_settings(path: Path) -> Settings:
     with path.open("rb") as stream:
         raw = tomllib.load(stream)
 
-    if set(raw) != {"input", "cleaning", "comparisons"}:
-        raise ValueError("Expected input, cleaning, and comparisons sections")
+    if set(raw) != {"input", "cleaning", "comparisons", "plotting"}:
+        raise ValueError("Expected input, cleaning, comparisons, and plotting sections")
+    
+    plotting = raw["plotting"]
+    if not isinstance(plotting, dict) or set(plotting) != {"dpi", "colors"}:
+        raise ValueError("plotting must contain only dpi and colors")
+
+    dpi = plotting["dpi"]
+    if type(dpi) is not int or dpi <= 0:
+        raise ValueError("plotting.dpi must be a positive integer")
+
+    colors = plotting["colors"]
+    if not isinstance(colors, dict) or set(colors) != {"HyWater", "Sensor", "IrriWatch"}:
+        raise ValueError("plotting.colors requires HyWater, Sensor, and IrriWatch")
+    if not all(isinstance(color, str) and is_color_like(color) for color in colors.values()):
+        raise ValueError("plotting.colors values must be valid Matplotlib colors")
 
     inputs = raw["input"]
     expected_inputs = {
@@ -207,6 +223,8 @@ def load_settings(path: Path) -> Settings:
         include_iw=include_iw,
         iw_prefix=iw_prefix,
         iw_date_column=iw_date_column,
+        dpi=dpi,
+        colors=dict(colors),
     )
 
 def resolve_comparison(

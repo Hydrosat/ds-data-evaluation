@@ -13,7 +13,6 @@ import pandas as pd
 from accuracy_metrics.accuracy_metrics import rmse
 from accuracy_metrics.comparison import IncompleteDailyIncrementsError, prepare_series
 from accuracy_metrics.comparison_config import Comparison
-from config import COLORS, DPI
 
 logger = logging.getLogger(__name__)
 
@@ -25,6 +24,8 @@ def save_cumulative_plot(
     field_id: str,
     plots_folder: Path,
     *,
+    dpi: int,
+    colors: dict[str, str],
     iw: pd.Series | None = None,
 ) -> Path | None:
     """Accumulate daily increments over the same shared date range."""
@@ -59,6 +60,8 @@ def save_cumulative_plot(
         cumulative,
         field_id,
         plots_folder,
+        dpi=dpi,
+        colors=colors,
         iw=iw.sort_index().loc[start:end] if iw is not None else None,
     )
 
@@ -71,10 +74,14 @@ def save_variable_plot(
     plots_folder: Path,
     *,
     iw: pd.Series | None = None,
+    dpi: int,
+    colors: dict[str, str],
+    
 ) -> Path | None:
     """Plot source time series independently of metric date alignment."""
     model = hw.dropna().sort_index()
     measured = sensor.dropna().sort_index()
+
     if model.empty or measured.empty:
         logger.warning(
             "%s / %s: skipping plot; no model or sensor readings",
@@ -201,14 +208,14 @@ def save_variable_plot(
         ax.plot(
             model.index,
             model.to_numpy(dtype=float),
-            color=COLORS["HyWater"],
+            color=colors["HyWater"],
             linewidth=1.8,
             label="HyWater",
         )
         ax.plot(
             measured.index,
             measured.to_numpy(dtype=float),
-            color=COLORS["Sensor"],
+            color=colors["Sensor"],
             linewidth=1.8,
             label="Measured/Sensor",
         )
@@ -216,7 +223,7 @@ def save_variable_plot(
             ax.plot(
                 iw_values.index,
                 iw_values.to_numpy(dtype=float),
-                color=COLORS["IrriWatch"],
+                color=colors["IrriWatch"],
                 linewidth=1.8,
                 label="IrriWatch",
             )
@@ -242,7 +249,7 @@ def save_variable_plot(
             bbox={"facecolor": "white", "edgecolor": "none", "alpha": 0.85},
         )
         fig.tight_layout()
-        fig.savefig(plot_path, dpi=DPI, bbox_inches="tight")
+        fig.savefig(plot_path, dpi=dpi, bbox_inches="tight")
     finally:
         plt.close(fig)
 

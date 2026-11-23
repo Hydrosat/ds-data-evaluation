@@ -177,6 +177,9 @@ def run_accuracy(
                 folder.name,
                 output_dir / "plots",
                 iw=iw_series,
+                dpi=settings.dpi,
+                colors=settings.colors,
+
             )
             if plot_path is not None:
                 paths[f"plot:{folder.name}:{item.name}"] = plot_path
@@ -194,6 +197,8 @@ def run_accuracy(
                     folder.name,
                     output_dir / "plots",
                     iw=iw_series,
+                    dpi=settings.dpi,
+                    colors=settings.colors,
                 )
                 if cumulative_path is not None:
                     paths[f"plot:{folder.name}:{item.name}:cumulative"] = cumulative_path
