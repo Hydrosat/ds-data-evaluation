@@ -7,7 +7,6 @@ from accuracy_metrics.accuracy_metrics import relative_accuracy, mape
 from plotting.accuracy_plots import save_cumulative_plot, save_variable_plot
 from accuracy_metrics.comparison import prepare_comparison
 from accuracy_metrics.comparison_config import Settings, resolve_comparison
-from config import IW_MATCHES
 from accuracy_metrics.loaders import find_source_file
 
 
@@ -79,7 +78,7 @@ def run_accuracy(
     observation_frames = []
     paths = {}
     iw_columns = {
-        item.name: item.iw_column or IW_MATCHES.get(item.hw_column, item.hw_column)
+        item.name: item.iw_column or item.hw_column
         for item in settings.comparisons
     }
 
