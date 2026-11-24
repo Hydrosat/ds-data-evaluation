@@ -1,0 +1,68 @@
+[input]
+hw_prefix = "HW_"
+sensor_prefixes = ["sensor_", "sensors_"]
+hw_date_column = "result_date"
+sensor_date_column = "date"
+include_iw = false
+iw_prefix = "IW_"
+iw_date_column = "date"
+
+[cleaning]
+duplicate_dates = "error"
+
+
+[[comparisons]]
+name = "Applied Water"
+hw_column = "applied_water"
+iw_column = "applied_water"
+sensor_column = "Applied Water"
+hw_representation = "daily_increment"
+iw_representation = "daily_increment"
+sensor_representation = "cumulative"
+mode = "interval"
+
+[[comparisons]]
+name = "Fresh Yield"
+hw_column = "fresh_yield"
+sensor_column = "Yield [kg/ha]"
+hw_representation = "cumulative"
+sensor_representation = "cumulative"
+mode = "cumulative"
+
+[[comparisons]]
+name = "Daily ETa"
+hw_column = "evapotranspiration_actual"
+iw_column = "actual_evapotranspiration"
+sensor_column = "Actual Evapotranspiration"
+hw_representation = "daily_increment"
+sensor_representation = "daily_increment"
+mode = "daily"
+
+[[comparisons]]
+name = "DMP"
+hw_column = "dry_matter_production"
+sensor_column = "Dry Matter"
+iw_column = "crop_production_above_cumulative"
+iw_representation = "cumulative"
+hw_representation = "daily_increment"
+sensor_representation = "cumulative"
+mode = "cumulative"
+
+[comparisons.baseline_dates]
+"19325095529" = 2026-07-25
+"19325095489" = 2026-07-10
+"19325095482" = 2026-06-07
+"06087095749" = 2026-06-29
+"06087095298" = 2026-07-16
+"06087095175" = 2026-07-10
+"06087092280" = 2026-06-16
+"06087092142_06087092072" = 2026-09-26
+"06087092279_06087092243" = 2026-06-29
+
+[plotting]
+dpi = 200
+
+[plotting.colors]
+HyWater = "#2463EB"
+IrriWatch = "#16A085"
+Sensor = "#F97316"
