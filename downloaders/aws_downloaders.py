@@ -11,7 +11,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 from concurrent.futures import ThreadPoolExecutor
 from joblib import Parallel, delayed
 
-from variable_mapping import get_all_variables, get_enabled_variables
+from variable_mapping import get_all_variables, get_enabled_variables, get_data_type
 
 
 # Define which region and season for running the pipeline
@@ -34,7 +34,7 @@ OUTPUT_FOLDER = Path("YOUR-PATH")
 OUTPUT_FOLDER.mkdir(parents=True, exist_ok=True)
 
 # category to download (water-balance, thermal-energy-balance, etc.)
-categories = ["water-balance"]
+categories = ["thermal-energy-balance", "pedotransfer"]
 # Set per variable True if you'd like to download specific variables within the category
 # go to `variable_mapping.py` and set as True the variables you want to download within the category
 # If False, all variables within the category are downloaded
@@ -48,7 +48,11 @@ s3 = session.client("s3", config=Config(max_pool_connections=16))
 transfer_config = TransferConfig(use_threads=False)
 
 # Set up S3 bucket and prefix for downloading files
-BUCKET = "hy-hw-pipeline-gold-staging"
+s3_buckets = {
+    "static": "hy-hw-pipeline-static-data-staging",
+    "daily_preprocessed": "hy-hw-pipeline-silver-staging",
+    "daily_science_outputs": "hy-hw-pipeline-gold-staging",
+}
 
 def build_prefix(
     project_id: str,
@@ -76,8 +80,8 @@ def download_file(key: str, prefix: str, tile_id: str) -> None:
     print(f"Downloaded {tile_id}/{relative_key}")
 
 
-# Function to find the newest matching keys in the S3 bucket within the date range
-def matching_keys(prefix: str, filename: str):
+# Find the newest matching static key, or daily keys within the date range
+def matching_keys(prefix: str, filename: str, data_type: str):
     paginator = s3.get_paginator("list_objects_v2")
     newest_by_day = {}
 
@@ -86,33 +90,39 @@ def matching_keys(prefix: str, filename: str):
             key = item["Key"]
             parts = key[len(prefix):].split("/")
 
-            if (
-                len(parts) != 4
-                or parts[1] != "generations"
-                or parts[3] != filename
-            ):
-                continue
+            if data_type == "static":
+                if len(parts) != 3 or parts[0] != "generations" or parts[2] != filename:
+                    continue
+                observation = "static"
+            else:
+                if (
+                    len(parts) != 4
+                    or parts[1] != "generations"
+                    or parts[3] != filename
+                ):
+                    continue
 
-            try:
-                observation_date = date.fromisoformat(parts[0])
-            except ValueError:
-                continue
+                try:
+                    observation_date = date.fromisoformat(parts[0])
+                except ValueError:
+                    continue
 
-            if not download_full_season and not START_DATE <= observation_date <= END_DATE:
-                continue
+                if not download_full_season and not START_DATE <= observation_date <= END_DATE:
+                    continue
+                observation = observation_date.isoformat()
 
             #TODO triple check that it is downloading the correct generation 
-            previous = newest_by_day.get(observation_date)
+            previous = newest_by_day.get(observation)
             if previous is None or (
                 item["LastModified"], key
             ) > (
                 previous["LastModified"], previous["Key"]
             ):
-                newest_by_day[observation_date] = item
+                newest_by_day[observation] = item
 
-    for observation_date, item in sorted(newest_by_day.items()):
+    for observation, item in sorted(newest_by_day.items()):
         print(
-            f"Selected {observation_date}: {item['Key']} "
+            f"Selected {observation}: {item['Key']} "
             f"(modified {item['LastModified']})"
         )
         yield item["Key"]
@@ -122,6 +132,8 @@ downloaded = 0
 with ThreadPoolExecutor(max_workers=8) as executor:
     for tile_id in tile_ids:
         for category in categories:
+            data_type = get_data_type(category)
+            BUCKET = s3_buckets[data_type]
             prefix = build_prefix(project_id, season_id, tile_id, category)
             variables = (
                 get_enabled_variables(category)
@@ -129,8 +141,13 @@ with ThreadPoolExecutor(max_workers=8) as executor:
                 else get_all_variables(category)
             )
             for variable in variables:
+                if data_type == 'static':
+                    # Static filenames are prefixed with the tile id, e.g. <tile_id>_slope.tif
+                    FILENAME = f"{tile_id}_{variable}.tif"
+                else:
+                    FILENAME = f"{variable}.tif"
                 print(f"--- {tile_id} / {category} / {variable} ---")
-                keys = list(matching_keys(prefix, f"{variable}.tif"))
+                keys = list(matching_keys(prefix, FILENAME, data_type))
                 downloaded += sum(
                     1
                     for _ in executor.map(
