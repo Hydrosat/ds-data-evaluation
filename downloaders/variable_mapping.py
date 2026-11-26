@@ -5,11 +5,10 @@ static = {
     "crop-map": {"crop_map": False},
     "pedotransfer": {
         "bulk_density": False,
-        "field_capacity": True,
+        "field_capacity": False,
         "saturated_hydraulic_conductivity": False,
-        "saturation": True,
-        "summary": False,
-        "wilting_point": True
+        "saturation": False,
+        "wilting_point": False
     },
     "soilgrids": {
         "clay_100-200": False,
@@ -23,12 +22,10 @@ static = {
     "terrain": {
         "aspect": False,
         "slope": False,
-        "summary": False
     },
     "water-retention": {
         "residual_moisture": False,
         "saturation": False, # same as pedotransfer saturation
-        "summary": False,
         "van_genuchten_inverse_alpha": False,
         "van_genuchten_n": False
     }
@@ -174,6 +171,96 @@ daily_science_outputs = {
 }
 
 
+#TODO maybe some of these variables can be only downloaded by category 
+daily_preprocessed = {
+    "crop-development":{
+        "bare_topsoil_moisture": False,
+        "effective_leaf_area_index": False,
+        "fapar": False,
+        "leaf_area_index": True,
+        "surface_roughness": False,
+        "topsoil_moisture": False,
+        "vegetation_cover": False,
+        "vegetation_height": False,
+    },
+    "emissivity":{
+        "emissivity": False
+    },
+    "hot-cold-pixels": {
+        "cold_pixel_vegetation_mask": False,
+        "hot_pixel_mask": False
+    },
+    "lst-terrain-correction": {
+        "terrain_corrected_lst": False
+    },
+    "mask-consolidation": {
+        "albedo": True,
+        "b12": False,
+        "manifest": False,
+        "ndii": False,
+        "ndre": False,
+        "ndvi": False,
+        "valid_mask": False,
+        "vsdi": False,
+        "water_mask": False,
+    },
+    #TODO check seeds
+    "seeding": True,
+    # Same like mask consolidation
+    "sentinel2-tile-features": {
+        "albedo": False,
+        "b12": False,
+        "manifest": False,
+        "ndii": False,
+        "ndre": False,
+        "ndvi": False,
+        "pixel_class": False,
+        "vsdi": False,
+    },
+    #TODO download the whole category only 
+    "solar-radiation": {       
+    },
+    "spatial-mosaic": {
+        "albedo": False,
+        "b12": False,
+        "ndii": False,
+        "ndre": False,
+        "ndvi": False,
+        "valid_mask": False,
+        "vsdi": False,
+        "water_mask": False,
+    },
+    "temporal-mosaic": {
+        "albedo": False,
+        "b12": False,
+        "ndii": False,
+        "ndre": False,
+        "ndvi": False,
+        "valid_mask": False,
+        "vsdi": False,
+        "water_mask": False,
+    },   
+    #TODO naming with tile_id     
+    "thermal-cloud-mask": {
+        "cloud_mask": False # zarr file 
+    },
+    #diagnostic folder with summary inside available 
+    #TODO variable name with tile id
+    "thermal-sharpening": {
+        "land_surface_temperature": True # tif file 
+    },
+    #TODO variable name with tile id
+    # manifest + diagnostic folder availble 
+    "vanzyl-surface-radiance": {
+        "surface_radiance": False # zarr file
+    },
+    "viirs-surface-radiance": {
+        "surface_radiance": False # zarr file
+    },
+    #TODO download full category 
+    # could have different generations 
+    "weather": True
+}
 
 ########################################################
 def get_enabled_variables(category: str) -> list[str]:
@@ -198,6 +285,7 @@ def get_all_variables(category: str) -> list[str]:
 MAPPINGS = {
     "static": static,
     "daily_science_outputs": daily_science_outputs,
+    "daily_preprocessed": daily_preprocessed
 }
 _MAPPINGS = MAPPINGS
 
@@ -211,8 +299,9 @@ _CATEGORY_TO_TYPE = {
 # variable -> data_type, e.g. {"slope": "static", "root-depth": "daily_science_outputs"}
 _VARIABLE_TO_TYPE = {
     variable: data_type
-    for data_type, mapping in _MAPPINGS.items()
+    for data_type, mapping in MAPPINGS.items()
     for variables in mapping.values()
+    if isinstance(variables, dict) #exclude boolean flags like "weather" (without variables)
     for variable in variables
 }
 
