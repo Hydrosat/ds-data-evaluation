@@ -1,4 +1,5 @@
 from datetime import date
+from fileinput import filename
 import os
 from boto3.s3.transfer import TransferConfig
 from pathlib import Path
@@ -24,8 +25,8 @@ tile_ids = ["utm_20km_z34N_r251_c-8"]
 download_full_season = False  # True to download all dates, False to download specific date ranges
 overwrite = False  # True to redownload all files
 
-start_date = "2026-04-01"
-end_date = "2026-04-02"
+start_date = "2026-05-01"
+end_date = "2026-05-15"
 
 START_DATE = date.fromisoformat(start_date)
 END_DATE = date.fromisoformat(end_date)
@@ -34,7 +35,7 @@ OUTPUT_FOLDER = Path("YOUR-PATH")
 OUTPUT_FOLDER.mkdir(parents=True, exist_ok=True)
 
 # category to download (water-balance, thermal-energy-balance, etc.)
-categories = ["crop-development"]
+categories = ["thermal-sharpening"]
 # Set per variable True if you'd like to download specific variables within the category
 # go to `variable_mapping.py` and set as True the variables you want to download within the category
 # If False, all variables within the category are downloaded
@@ -81,11 +82,17 @@ def download_file(key: str, prefix: str, tile_id: str) -> None:
 
 
 # Find the newest matching static key, or daily keys within the date range
-def matching_keys(prefix: str, filename: str, data_type: str):
+def matching_keys(prefix: str, filename: str, data_type: str, tile_id: str, variable: str):
     paginator = s3.get_paginator("list_objects_v2")
     newest_by_day = {}
 
-    for page in paginator.paginate(Bucket=BUCKET, Prefix=prefix):
+    list_kwargs = {"Bucket": BUCKET, "Prefix": prefix}
+    if data_type != "static" and not download_full_season:
+        # list the dates starting from the given start date
+        list_kwargs["StartAfter"] = f"{prefix}{START_DATE.isoformat()}"
+
+    past_end = False
+    for page in paginator.paginate(**list_kwargs):
         for item in page.get("Contents", []):
             key = item["Key"]
             parts = key[len(prefix):].split("/")
@@ -93,23 +100,34 @@ def matching_keys(prefix: str, filename: str, data_type: str):
             if data_type == "static":
                 if len(parts) != 3 or parts[0] != "generations" or parts[2] != filename:
                     continue
-                observation = "static"
+                observation = ("static", "") # no date for static files
             else:
-                if (
-                    len(parts) != 4
-                    or parts[1] != "generations"
-                    or parts[3] != filename
-                ):
-                    continue 
-
                 try:
                     observation_date = date.fromisoformat(parts[0])
                 except ValueError:
                     continue
 
-                if not download_full_season and not START_DATE <= observation_date <= END_DATE:
+                if not download_full_season:
+                    if observation_date > END_DATE:
+                        # General-purpose S3 buckets list ISO-date prefixes in date order.
+                        past_end = True
+                        break
+                    if observation_date < START_DATE:
+                        continue
+
+                # standard layout after mosaicking
+                if len(parts) == 4:
+                    if parts[1] != "generations" or parts[3] != filename:
+                        continue
+                # pre-mosaicking layout date/sentinel_tile_id/generations/generation/filename
+                elif len(parts) == 5:
+                    expected_filename = f"{tile_id}_{parts[1]}_{variable}.tif"
+                    if parts[2] != "generations" or parts[4] != expected_filename:
+                        continue
+                else:
                     continue
-                observation = observation_date.isoformat()
+
+                observation = (observation_date.isoformat(), parts[1] if len(parts) == 5 else "")
 
             previous = newest_by_day.get(observation)
             if previous is None or (
@@ -119,9 +137,12 @@ def matching_keys(prefix: str, filename: str, data_type: str):
             ):
                 newest_by_day[observation] = item
 
+        if past_end:
+            break
+
     for observation, item in sorted(newest_by_day.items()):
         print(
-            f"Selected {observation}: {item['Key']} "
+            f"Selected {' / '.join(part for part in observation if part)}: {item['Key']} "
             f"(modified {item['LastModified']})"
         )
         yield item["Key"]
@@ -146,7 +167,7 @@ with ThreadPoolExecutor(max_workers=8) as executor:
                 else:
                     FILENAME = f"{variable}.tif"
                 print(f"--- {tile_id} / {category} / {variable} ---")
-                keys = list(matching_keys(prefix, FILENAME, data_type))
+                keys = list(matching_keys(prefix, FILENAME, data_type, tile_id, variable))
                 downloaded += sum(
                     1
                     for _ in executor.map(
