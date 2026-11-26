@@ -24,8 +24,8 @@ tile_ids = ["utm_20km_z34N_r251_c-8"]
 download_full_season = False  # True to download all dates, False to download specific date ranges
 overwrite = False  # True to redownload all files
 
-start_date = "2026-05-01"
-end_date = "2026-05-02"
+start_date = "2026-04-01"
+end_date = "2026-04-02"
 
 START_DATE = date.fromisoformat(start_date)
 END_DATE = date.fromisoformat(end_date)
@@ -34,7 +34,7 @@ OUTPUT_FOLDER = Path("YOUR-PATH")
 OUTPUT_FOLDER.mkdir(parents=True, exist_ok=True)
 
 # category to download (water-balance, thermal-energy-balance, etc.)
-categories = ["thermal-energy-balance", "pedotransfer"]
+categories = ["crop-development"]
 # Set per variable True if you'd like to download specific variables within the category
 # go to `variable_mapping.py` and set as True the variables you want to download within the category
 # If False, all variables within the category are downloaded
@@ -69,7 +69,7 @@ def build_prefix(
 # Function to download a single file from S3
 def download_file(key: str, prefix: str, tile_id: str) -> None:
     relative_key = key[len(prefix):]
-    destination = OUTPUT_FOLDER / tile_id / relative_key
+    destination = OUTPUT_FOLDER / project_id / season_id / tile_id / data_type / category / relative_key
     if destination.exists() and not overwrite:
         print(f"Skipped existing {destination}")
         return
@@ -77,7 +77,7 @@ def download_file(key: str, prefix: str, tile_id: str) -> None:
     s3.download_file(
         BUCKET, key, str(destination), Config=transfer_config
     )
-    print(f"Downloaded {tile_id}/{relative_key}")
+    print(f"Downloaded {relative_key}")
 
 
 # Find the newest matching static key, or daily keys within the date range
@@ -100,7 +100,7 @@ def matching_keys(prefix: str, filename: str, data_type: str):
                     or parts[1] != "generations"
                     or parts[3] != filename
                 ):
-                    continue
+                    continue 
 
                 try:
                     observation_date = date.fromisoformat(parts[0])
@@ -111,7 +111,6 @@ def matching_keys(prefix: str, filename: str, data_type: str):
                     continue
                 observation = observation_date.isoformat()
 
-            #TODO triple check that it is downloading the correct generation 
             previous = newest_by_day.get(observation)
             if previous is None or (
                 item["LastModified"], key
@@ -141,7 +140,7 @@ with ThreadPoolExecutor(max_workers=8) as executor:
                 else get_all_variables(category)
             )
             for variable in variables:
-                if data_type == 'static':
+                if data_type == 'static' or data_type == 'daily_preprocessed':
                     # Static filenames are prefixed with the tile id, e.g. <tile_id>_slope.tif
                     FILENAME = f"{tile_id}_{variable}.tif"
                 else:
@@ -154,6 +153,5 @@ with ThreadPoolExecutor(max_workers=8) as executor:
                         lambda key: download_file(key, prefix, tile_id), keys
                     )
                 )
-
 print(f"Downloaded {downloaded} files to {OUTPUT_FOLDER.resolve()}")
 
