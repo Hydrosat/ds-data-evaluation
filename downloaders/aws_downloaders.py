@@ -27,7 +27,6 @@ class DownloaderSettings:
     overwrite: bool = False
     download_full_season: bool = False
 
-
 def load_downloader_settings(path: Path | None = None) -> DownloaderSettings:
     """Load the [aws_downloader] section of the TOML config (defaults to $CONFIG_TOML)."""
     config_path = Path(path or os.environ["CONFIG_TOML"])
@@ -142,16 +141,17 @@ def latest_generation_keys(
     """Yield the keys of the newest generation per day (static: once) within the date range.
 
     With variables, only their files are listed (newest generation per variable);
-    without variables, every tif/zarr/json/parquet file of the category is listed.
+    without variables, every tif/zarr/json/parquet/geoparquet file of the category is listed.
     """
     paginator = s3.get_paginator("list_objects_v2")
 
     list_kwargs = {"Bucket": bucket, "Prefix": prefix}
-    if data_type != "static" and not settings.download_full_season:
+    product_first = prefix.rstrip("/").endswith(f"/vector-results")
+    if data_type != "static" and not settings.download_full_season and not product_first:
         # list the dates starting from the given start date
         list_kwargs["StartAfter"] = f"{prefix}{settings.start_date.isoformat()}"
 
-    # (day, sentinel tile scope, variable) -> generation id -> S3 objects
+    # (day, scope, variable) -> generation id -> S3 objects
     groups: dict[tuple[str, str, str], dict[str, list[dict]]] = {}
     past_end = False
     for page in paginator.paginate(**list_kwargs):
@@ -162,21 +162,25 @@ def latest_generation_keys(
             if data_type == "static":
                 day, rest = "", parts  # no date for static files
             else:
+                # vector-results: <product>/<date>/..., the product acts as the scope
+                product = parts.pop(0) if product_first and parts else ""
                 try:
                     observation_date = date.fromisoformat(parts[0])
-                except ValueError:
+                except (ValueError, IndexError):
                     continue
 
                 if not settings.download_full_season:
                     if observation_date > settings.end_date:
+                        if product_first:
+                            continue  # dates are only ordered within a product
                         # General-purpose S3 buckets list ISO-date prefixes in date order.
                         past_end = True
                         break
                     if observation_date < settings.start_date:
                         continue
-                day, rest = observation_date.isoformat(), parts[1:]
+                day, rest = observation_date.isoformat(), ([product] if product else []) + parts[1:]
 
-            # rest = [<sentinel_tile_id>/]generations/<generation_id>/<content...>
+            # rest = [<sentinel_tile_id or product>/]generations/<generation_id>/<content...>
             if "generations" not in rest:
                 continue
             g = rest.index("generations")
@@ -254,6 +258,7 @@ def run_download(config_path: Path | None = None) -> int:
                         keys,
                     )
                 )
+
     print(f"Downloaded {downloaded} files to {output_folder.resolve()}")
     return downloaded
 

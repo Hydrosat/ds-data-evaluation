@@ -167,6 +167,7 @@ daily_science_outputs = {
         "hi-harvest-index-sto-sum",
 
     ],
+    "vector-results": [], # field average geoparquet
 }
 
 
