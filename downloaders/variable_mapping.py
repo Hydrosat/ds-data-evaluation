@@ -1,286 +1,255 @@
 # Set to True variables you want to download
 
 static = {
-    "aw3d30": {"aw3d30-v4.1": False},
-    "crop-map": {"crop_map": False},
-    "pedotransfer": {
-        "bulk_density": False,
-        "field_capacity": False,
-        "saturated_hydraulic_conductivity": False,
-        "saturation": False,
-        "wilting_point": False
-    },
-    "soilgrids": {
-        "clay_100-200": False,
-        "clay_15-30": False,
-        "phh2o_100-200": False,
-        "sand_15-30": False,
-        "soc_100-200": False,
-        "soc_15-30": False
-    },
-    "temperature-amplitude": {"temperature_amplitude": False},
-    "terrain": {
-        "aspect": False,
-        "slope": False,
-    },
-    "water-retention": {
-        "residual_moisture": False,
-        "saturation": False, # same as pedotransfer saturation
-        "van_genuchten_inverse_alpha": False,
-        "van_genuchten_n": False
-    }
+    "aw3d30": ["aw3d30-v4.1"],
+    "crop-map": ["crop_map"],
+    "pedotransfer": [
+        "bulk_density",
+        "field_capacity",
+        "saturated_hydraulic_conductivity",
+        "saturation",
+        "wilting_point"
+    ],
+    "soilgrids": [
+        "clay_100-200",
+        "clay_15-30",
+        "phh2o_100-200",
+        "sand_15-30",
+        "soc_100-200",
+        "soc_15-30"
+    ],
+    "temperature-amplitude": ["temperature_amplitude"],
+    "terrain": [
+        "aspect",
+        "slope"
+    ],
+    "water-retention": [
+        "residual_moisture",
+        "saturation", # same as pedotransfer saturation
+        "van_genuchten_inverse_alpha",
+        "van_genuchten_n"
+    ]
 }
 
 daily_science_outputs = {
-    "atmosphere": {
-        "actual-vapour-pressure-daily": False,
-        "actual-vapour-pressure": False,
-        "air-density-daily": False,
-        "air-density": False,
-        "air-pressure-daily": False,
-        "air-pressure": False,
-        "critical-soil-moisture": False,
-        "extraterrestrial-radiation-daily": False,
-        "extraterrestrial-radiation-horizontal": False,
-        "growing-degree-days-cumulative": False,
-        "growing-degree-days": False,
-        "heat-stress-daily": False,
-        "heat-stress": False,
-        "leaf-resistance-estimate-daily": False,
-        "leaf-resistance-estimate": False,
-        "low-light-stress-daily": False,
-        "low-light-stress": False,
-        "psychrometric-constant-daily": False,
-        "psychrometric-constant": False,
-        "reference-evapotranspiration-daily": False,
-        "saturation-pressure-slope-daily": False,
-        "saturation-pressure-slope": False,
-        "saturation-vapour-pressure-daily": False,
-        "saturation-vapour-pressure": False,
-        "sunset-hour-angle": False,
-        "vapour-pressure-deficit-daily": False,
-        "vapour-pressure-deficit": False,
-        "vapour-stress-daily": False,
-        "vapour-stress": False
-        },
-    "thermal-energy-balance": {
-        "atmo-stab-aerodynamic-resistance": False,
-        "atmo-stab-latent-heat": False,
-        "atmo-stab-sensible-heat": False,
-        "atmo-stab-temperature-difference-dt": False,
-        "can-res-canopy-resistance-initial": False,
-        "can-res-canopy-resistance": False,
-        "en-part-evaporative-fraction": False,
-        "en-part-ground-heat-inst": False,
-        "en-part-latent-heat-canopy": False,
-        "en-part-latent-heat-soil": False,
-        "en-part-latent-heat": False,
-        "en-part-sensible-heat-inst": False,
-        "et-day-crop-coefficient": False,
-        "et-day-evaporation-actual-daily": False,
-        "et-day-evapotranspiration-actual-daily": False,
-        "et-day-evapotranspiration-potential-daily": False,
-        "et-day-transpiration-actual-daily": False,
-        "et-day-transpiration-potential-daily": False,
-        "g-inst-ground-heat-inst": False,
-        "ghf-ground-heat-daily": False,
-        "min-can-res-minimal-canopy-resistance": False,
-        "net-rad-longwave-radiation-incoming": False,
-        "net-rad-longwave-radiation-outgoing": False,
-        "net-rad-net-radiation-canopy-instant": False,
-        "net-rad-net-radiation-daily": False,
-        "net-rad-net-radiation-instant": False,
-        "net-rad-net-radiation-soil-instant": False,
-        "pot-et-latent-heat-evaporation": False,
-        "pot-et-latent-heat-potential-transpiration": False,
-        "pot-et-potential-evaporative-fraction": False,
-        "swp-moisture-stress": False,
-        "swp-soil-moisture": False
-    },
-    "water-balance": {
-        "applied-water": False,
-        "et-rec-canopy-resistance": False,
-        "et-rec-crop-coefficient-unstressed": False,
-        "et-rec-crop-coefficient": False,
-        "et-rec-daily-stress-factors-heat-stress": False,
-        "et-rec-daily-stress-factors-leaf-resistance-estimate": False,
-        "et-rec-daily-stress-factors-low-light-stress": False,
-        "et-rec-daily-stress-factors-vapour-stress": False,
-        "et-rec-evaporation-actual-daily": False,
-        "et-rec-evaporation-potential-daily": False,
-        "et-rec-evapotranspiration-deficit-daily": False,
-        "et-rec-moisture-stress-coefficient": False,
-        "et-rec-transpiration-actual-daily": False,
-        "et-rec-transpiration-deficit-daily": False,
-        "et-rec-transpiration-potential-daily": False,
-        "evap-part-alpha-applied-water": False,
-        "evap-part-evapotranspiration-due-to-precipitation-daily": False,
-        "evapotranspiration-actual-daily": False,
-        "evapotranspiration-applied-water": False,
-        "evapotranspiration-potential-daily": False,
-        "non-th-et-actual-evapotranspiration": False,
-        "root-depth": False,
-        "sm-rec-soil-moisture-reconciled": False,
-        "wb-clo-fluxes-actual-evapotranspiration": False,
-        "wb-clo-fluxes-interception": False,
-        "wb-clo-fluxes-irrigation": False,
-        "wb-clo-fluxes-percolation": False,
-        "wb-clo-fluxes-precipitation": False,
-        "wb-clo-fluxes-runoff-irrigation": False,
-        "wb-clo-fluxes-runoff-precipitation": False,
-        "wb-clo-fluxes-runoff": False,
-        "wb-clo-fluxes-soil-water-content": False,
-        "wb-clo-soil-moisture": False,
-        "wb-clo-unclosed-residual": False,
-        "wb-core-fluxes-actual-evapotranspiration": False,
-        "wb-core-fluxes-interception": False,
-        "wb-core-fluxes-irrigation": False,
-        "wb-core-fluxes-percolation": False,
-        "wb-core-fluxes-precipitation": False,
-        "wb-core-fluxes-runoff-irrigation": False,
-        "wb-core-fluxes-runoff-precipitation": False,
-        "wb-core-fluxes-runoff": False,
-        "wb-core-fluxes-soil-water-content": False,
-        "wb-core-lower-bucket-storage": False,
-        "wb-core-post-constraint-storage-adjustment": False,
-        "wb-core-soil-moisture": False,
-        "wb-core-upper-bucket-storage": False,
+    "atmosphere": [
+        "actual-vapour-pressure-daily",
+        "actual-vapour-pressure",
+        "air-density-daily",
+        "air-density",
+        "air-pressure-daily",
+        "air-pressure",
+        "critical-soil-moisture",
+        "extraterrestrial-radiation-daily",
+        "extraterrestrial-radiation-horizontal",
+        "growing-degree-days-cumulative",
+        "growing-degree-days",
+        "heat-stress-daily",
+        "heat-stress",
+        "leaf-resistance-estimate-daily",
+        "leaf-resistance-estimate",
+        "low-light-stress-daily",
+        "low-light-stress",
+        "psychrometric-constant-daily",
+        "psychrometric-constant",
+        "reference-evapotranspiration-daily",
+        "saturation-pressure-slope-daily",
+        "saturation-pressure-slope",
+        "saturation-vapour-pressure-daily",
+        "saturation-vapour-pressure",
+        "sunset-hour-angle",
+        "vapour-pressure-deficit-daily",
+        "vapour-pressure-deficit",
+        "vapour-stress-daily",
+        "vapour-stress"
+        ],
+    "thermal-energy-balance": [
+        "atmo-stab-aerodynamic-resistance",
+        "atmo-stab-latent-heat",
+        "atmo-stab-sensible-heat",
+        "atmo-stab-temperature-difference-dt",
+        "can-res-canopy-resistance-initial",
+        "can-res-canopy-resistance",
+        "en-part-evaporative-fraction",
+        "en-part-ground-heat-inst",
+        "en-part-latent-heat-canopy",
+        "en-part-latent-heat-soil",
+        "en-part-latent-heat",
+        "en-part-sensible-heat-inst",
+        "et-day-crop-coefficient",
+        "et-day-evaporation-actual-daily",
+        "et-day-evapotranspiration-actual-daily",
+        "et-day-evapotranspiration-potential-daily",
+        "et-day-transpiration-actual-daily",
+        "et-day-transpiration-potential-daily",
+        "g-inst-ground-heat-inst",
+        "ghf-ground-heat-daily",
+        "min-can-res-minimal-canopy-resistance",
+        "net-rad-longwave-radiation-incoming",
+        "net-rad-longwave-radiation-outgoing",
+        "net-rad-net-radiation-canopy-instant",
+        "net-rad-net-radiation-daily",
+        "net-rad-net-radiation-instant",
+        "net-rad-net-radiation-soil-instant",
+        "pot-et-latent-heat-evaporation",
+        "pot-et-latent-heat-potential-transpiration",
+        "pot-et-potential-evaporative-fraction",
+        "swp-moisture-stress",
+        "swp-soil-moisture",
+    ],
+    "water-balance": [
+        "applied-water",
+        "et-rec-canopy-resistance",
+        "et-rec-crop-coefficient-unstressed",
+        "et-rec-crop-coefficient",
+        "et-rec-daily-stress-factors-heat-stress",
+        "et-rec-daily-stress-factors-leaf-resistance-estimate",
+        "et-rec-daily-stress-factors-low-light-stress",
+        "et-rec-daily-stress-factors-vapour-stress",
+        "et-rec-evaporation-actual-daily",
+        "et-rec-evaporation-potential-daily",
+        "et-rec-evapotranspiration-deficit-daily",
+        "et-rec-moisture-stress-coefficient",
+        "et-rec-transpiration-actual-daily",
+        "et-rec-transpiration-deficit-daily",
+        "et-rec-transpiration-potential-daily",
+        "evap-part-alpha-applied-water",
+        "evap-part-evapotranspiration-due-to-precipitation-daily",
+        "evapotranspiration-actual-daily",
+        "evapotranspiration-applied-water",
+        "evapotranspiration-potential-daily",
+        "non-th-et-actual-evapotranspiration",
+        "root-depth",
+        "sm-rec-soil-moisture-reconciled",
+        "wb-clo-fluxes-actual-evapotranspiration",
+        "wb-clo-fluxes-interception",
+        "wb-clo-fluxes-irrigation",
+        "wb-clo-fluxes-percolation",
+        "wb-clo-fluxes-precipitation",
+        "wb-clo-fluxes-runoff-irrigation",
+        "wb-clo-fluxes-runoff-precipitation",
+        "wb-clo-fluxes-runoff",
+        "wb-clo-fluxes-soil-water-content",
+        "wb-clo-soil-moisture",
+        "wb-clo-unclosed-residual",
+        "wb-core-fluxes-actual-evapotranspiration",
+        "wb-core-fluxes-interception",
+        "wb-core-fluxes-irrigation",
+        "wb-core-fluxes-percolation",
+        "wb-core-fluxes-precipitation",
+        "wb-core-fluxes-runoff-irrigation",
+        "wb-core-fluxes-runoff-precipitation",
+        "wb-core-fluxes-runoff",
+        "wb-core-fluxes-soil-water-content",
+        "wb-core-lower-bucket-storage",
+        "wb-core-post-constraint-storage-adjustment",
+        "wb-core-soil-moisture",
+        "wb-core-upper-bucket-storage",
+    ],  
+    "yield": [
+        "dmp-above-cumulative",
+        "dmp-above",
+        "dmp-attainable-cumulative",
+        "dmp-attainable",
+        "dmp-cumulative",
+        "dmp-days-since-last-visible-update",
+        "dmp-relative-increase-above",
+        "dry-matter-prod",
+        "hi-dry-yield",
+        "hi-fresh-yield",
+        "hi-harvest-index-adjusted",
+        "hi-harvest-index-leaf-sum",
+        "hi-harvest-index-pol-adj",
+        "hi-harvest-index-post-lower",
+        "hi-harvest-index-post-upper",
+        "hi-harvest-index-pre-anthesis-adj",
+        "hi-harvest-index-reference",
+        "hi-harvest-index-sto-sum",
 
-    },  
-    "yield": {
-        "dmp-above-cumulative": False,
-        "dmp-above": False,
-        "dmp-attainable-cumulative": False,
-        "dmp-attainable": False,
-        "dmp-cumulative": False,
-        "dmp-days-since-last-visible-update": False,
-        "dmp-relative-increase-above": False,
-        "dry-matter-prod": False,
-        "hi-dry-yield": False,
-        "hi-fresh-yield": False,
-        "hi-harvest-index-adjusted": False,
-        "hi-harvest-index-leaf-sum": False,
-        "hi-harvest-index-pol-adj": False,
-        "hi-harvest-index-post-lower": False,
-        "hi-harvest-index-post-upper": False,
-        "hi-harvest-index-pre-anthesis-adj": False,
-        "hi-harvest-index-reference": False,
-        "hi-harvest-index-sto-sum": False,
-
-    },
+    ],
 }
 
 
 #TODO maybe some of these variables can be only downloaded by category 
 daily_preprocessed = {
-    "crop-development":{
-        "bare_topsoil_moisture": False,
-        "effective_leaf_area_index": False,
-        "fapar": False,
-        "leaf_area_index": True,
-        "surface_roughness": False,
-        "topsoil_moisture": False,
-        "vegetation_cover": False,
-        "vegetation_height": False,
-    },
-    "emissivity":{
-        "emissivity": False
-    },
-    "hot-cold-pixels": {
-        "cold_pixel_vegetation_mask": False,
-        "hot_pixel_mask": False
-    },
-    "lst-terrain-correction": {
-        "terrain_corrected_lst": False
-    },
-    "mask-consolidation": {
-        "albedo": True,
-        "b12": False,
-        "manifest": False,
-        "ndii": False,
-        "ndre": False,
-        "ndvi": False,
-        "valid_mask": False,
-        "vsdi": False,
-        "water_mask": False,
-    },
+    "crop-development":[
+        "bare_topsoil_moisture",
+        "effective_leaf_area_index",
+        "fapar",
+        "leaf_area_index",
+        "surface_roughness",
+        "topsoil_moisture",
+        "vegetation_cover",
+        "vegetation_height",
+    ],
+    "emissivity":[
+        "emissivity"
+    ],
+    "hot-cold-pixels": [
+        "cold_pixel_vegetation_mask",
+        "hot_pixel_mask"
+    ],
+    "lst-terrain-correction": [
+        "terrain_corrected_lst"
+    ],
+    "mask-consolidation": [
+        "albedo",
+        "b12",
+        "manifest",
+        "ndii",
+        "ndre",
+        "ndvi",
+        "valid_mask",
+        "vsdi",
+        "water_mask",
+    ],
     #TODO check seeds
-    "seeding": True,
+    "seeding": [],
     # Same like mask consolidation
-    "sentinel2-tile-features": {
-        "albedo": False,
-        "b12": False,
-        "manifest": False,
-        "ndii": False,
-        "ndre": False,
-        "ndvi": False,
-        "pixel_class": False,
-        "vsdi": False,
-    },
+    "sentinel2-tile-features": [
+        "albedo",
+        "b12",
+        "manifest",
+        "ndii",
+        "ndre",
+        "ndvi",
+        "pixel_class",
+        "vsdi",
+    ],
     #TODO download the whole category only 
-    "solar-radiation": {       
-    },
-    "spatial-mosaic": {
-        "albedo": False,
-        "b12": False,
-        "ndii": False,
-        "ndre": False,
-        "ndvi": False,
-        "valid_mask": False,
-        "vsdi": False,
-        "water_mask": False,
-    },
-    "temporal-mosaic": {
-        "albedo": False,
-        "b12": False,
-        "ndii": False,
-        "ndre": False,
-        "ndvi": False,
-        "valid_mask": False,
-        "vsdi": False,
-        "water_mask": False,
-    },   
-    #TODO naming with tile_id     
-    "thermal-cloud-mask": {
-        "cloud_mask": False # zarr file 
-    },
-    #diagnostic folder with summary inside available 
-    #TODO variable name with tile id
-    "thermal-sharpening": {
-        "land_surface_temperature": True # tif file 
-    },
-    #TODO variable name with tile id
-    # manifest + diagnostic folder availble 
-    "vanzyl-surface-radiance": {
-        "surface_radiance": False # zarr file
-    },
-    "viirs-surface-radiance": {
-        "surface_radiance": False # zarr file
-    },
-    #TODO download full category 
-    # could have different generations 
-    "weather": True
+    "solar-radiation": [],
+    "spatial-mosaic": [
+        "albedo",
+        "b12",
+        "ndii",
+        "ndre",
+        "ndvi",
+        "valid_mask",
+        "vsdi",
+        "water_mask",
+    ],
+    "temporal-mosaic": [
+        "albedo",
+        "b12",
+        "ndii",
+        "ndre",
+        "ndvi",
+        "valid_mask",
+        "vsdi",
+        "water_mask",
+    ],   
+    # .zarr file    
+    "thermal-cloud-mask": [],
+    "thermal-sharpening": [
+        "land_surface_temperature", # tif file 
+    ],
+    #.zarr file
+    "vanzyl-surface-radiance": [],
+    "viirs-surface-radiance": [ ],
+    "weather": []
 }
 
 ########################################################
-def get_enabled_variables(category: str) -> list[str]:
-    """Return the enabled variable names for a category."""
-    if category not in _CATEGORY_TO_TYPE:
-        raise KeyError(f"Unknown category: {category!r}")
-
-    data_type = _CATEGORY_TO_TYPE[category]
-    return [
-        variable
-        for variable, is_enabled in MAPPINGS[data_type][category].items()
-        if is_enabled
-    ]
-
-def get_all_variables(category: str) -> list[str]:
-    """Return all variable names for a category, regardless of enabled flag."""
-    if category not in _CATEGORY_TO_TYPE:
-        raise KeyError(f"Unknown category: {category!r}")
-
-    return list(MAPPINGS[_CATEGORY_TO_TYPE[category]][category])
 
 MAPPINGS = {
     "static": static,
@@ -301,7 +270,6 @@ _VARIABLE_TO_TYPE = {
     variable: data_type
     for data_type, mapping in MAPPINGS.items()
     for variables in mapping.values()
-    if isinstance(variables, dict) #exclude boolean flags like "weather" (without variables)
     for variable in variables
 }
 
