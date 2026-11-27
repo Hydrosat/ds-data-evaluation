@@ -262,3 +262,87 @@ the plot labels RMSE as unavailable. RMSE is not exported in the CSV tables.
 
 When a comparison is skipped unexpectedly, check the logged field and comparison
 name, exact CSV column spelling, file prefixes, and configured baseline dates.
+
+
+# Downloaders
+
+## aws_downloaders
+
+[downloaders/aws_downloaders.py](downloaders/aws_downloaders.py) downloads HyWater
+pipeline outputs from AWS S3 buckets. Which data exists per category is listed in
+[downloaders/variable_mapping.py](downloaders/variable_mapping.py).
+
+### Setup
+
+1. Set the downloader values in your `.env` (see `example_env`):
+
+   | Variable | Purpose |
+   | --- | --- |
+   | `CONFIG_TOML` | Path to `config.toml`, which holds the `[aws_downloader]` section |
+   | `OUTPUT_FOLDER_RESULTS` | Local destination folder |
+   | `AWS_PROFILE` | AWS SSO profile name |
+   | `STATIC_BUCKET` | Bucket for `static` data |
+   | `PREPROCESSED_BUCKET` | Bucket for `daily_preprocessed` data |
+   | `DAILY_SCIENCE_OUTPUTS_BUCKET` | Bucket for `daily_science_outputs` data |
+
+2. Log in with the same profile (automatic login is not done by the script):
+
+   ```bash
+   aws sso login --profile <AWS_PROFILE>
+   ```
+
+3. Run from the project root:
+
+   ```bash
+   .venv/bin/python -m downloaders.aws_downloaders
+   ```
+
+### Configuration
+
+Edit the `[aws_downloader]` section of [config.toml](config.toml):
+
+| Key | Description |
+| --- | --- |
+| `PROJECT_ID`, `SEASON_ID` | Project and season to download |
+| `TILE_IDS` | List of tile IDs; each tile is downloaded in turn |
+| `DOWNLOAD_FULL_SEASON` | `true` downloads all dates and ignores `START`/`END` |
+| `START`, `END` | Inclusive date range (`YYYY-MM-DD`) used when `DOWNLOAD_FULL_SEASON = false` |
+| `OVERWRITE` | `false` skips files that already exist locally; `true` re-downloads them |
+| `DATA_EXTENSIONS` | File types kept when a category has no variables listed, e.g. `.tif`, `.zarr`, `.geoparquet`. |
+
+Choose the data under `[aws_downloader.DATA_TO_DOWNLOAD]` as
+`category = ["variable_name", ...]`:
+
+```toml
+[aws_downloader.DATA_TO_DOWNLOAD]
+terrain = []                                 # every file of the category
+water-balance = ["wb-core-soil-moisture"]    # only this variable
+```
+
+- An empty list downloads every file of the category that matches `DATA_EXTENSIONS`.
+- Selection is by category because the same variable name can occur in different
+  categories or processing stages. The category decides the data type (`static`,
+  `daily_preprocessed`, or `daily_science_outputs`) and therefore the bucket.
+- Unknown categories or variables raise an error before any download starts.
+- `vector-results` is organized by product first (`<product>/<date>/...`);
+  products are always filtered by date, never by `StartAfter` listing.
+
+### Behavior
+
+- Only the latest generation (newest S3 `LastModified`) is downloaded for each
+  date and variable. Static data has no dates and is downloaded once.
+- Dates outside `START`/`END` are skipped, and listing stops once the end date
+  is passed.
+- A warning is printed when no files are found for a requested variable.
+- Downloads run in parallel (8 workers).
+
+### Output Layout
+
+```text
+<OUTPUT_FOLDER_RESULTS>/<project_id>/<season_id>/<tile_id>/<data_type>/<category>/
+  <date>/generations/<generation_id>/<file>      # dated data
+  generations/<generation_id>/<file>             # static data
+```
+
+The script prints each selected generation, skipped or downloaded file, and the
+total number of files downloaded.
