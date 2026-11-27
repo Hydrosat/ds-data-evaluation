@@ -22,6 +22,12 @@ END = 2026-05-10
 
 OVERWRITE = false  # true to redownload all files
 
+[aws_downloader.DATA_TO_DOWNLOAD]
+pedotransfer = []
+thermal-energy-balance = ["swp-soil-moisture"]
+weather = []
+
+
 [cleaning]
 duplicate_dates = "error"
 
