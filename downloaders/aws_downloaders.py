@@ -1,41 +1,62 @@
-from datetime import date
-from fileinput import filename
 import os
+import tomllib
+from dataclasses import dataclass
 from boto3.s3.transfer import TransferConfig
 from pathlib import Path
+from datetime import date
 
 import boto3
-import numpy as np
-from botocore.client import BaseClient
 from botocore.config import Config
-from botocore.exceptions import BotoCoreError, ClientError
 from concurrent.futures import ThreadPoolExecutor
-from joblib import Parallel, delayed
+
+from dotenv import load_dotenv
+load_dotenv()
 
 from variable_mapping import get_all_variables, get_enabled_variables, get_data_type
 
+@dataclass(frozen=True)
+class DownloaderSettings:
+    project_id: str
+    season_id: str
+    tile_ids: list[str]
+    start_date: date
+    end_date: date
+    overwrite: bool = False
+    download_full_season: bool = False
 
-# Define which region and season for running the pipeline
-project_id = "serbia-83c2ef56" 
-season_id = "2026-04-01-2026-09-15-01-a1a6ee"
-# Leave empty to download all tiles, or specify a list of tile ids to download
-tile_ids = ["utm_20km_z34N_r251_c-8"] 
 
-# Define which dates to download data for (only applicable for daily preprocessed data)
-download_full_season = False  # True to download all dates, False to download specific date ranges
-overwrite = False  # True to redownload all files
+def load_downloader_settings(path: Path | None = None) -> DownloaderSettings:
+    """Load the [aws_downloader] section of the TOML config (defaults to $CONFIG_TOML)."""
+    config_path = Path(path or os.environ["CONFIG_TOML"])
+    with config_path.open("rb") as f:
+        cfg = tomllib.load(f)["aws_downloader"]
 
-start_date = "2026-05-01"
-end_date = "2026-05-15"
+    return DownloaderSettings(
+        project_id=cfg["PROJECT_ID"],
+        season_id=cfg["SEASON_ID"],
+        tile_ids=list(cfg["TILE_IDS"]),
+        start_date=cfg["START"],
+        end_date=cfg["END"],
+        overwrite=cfg.get("OVERWRITE", False),
+        download_full_season=cfg.get("DOWNLOAD_FULL_SEASON", False),
+    )
 
-START_DATE = date.fromisoformat(start_date)
-END_DATE = date.fromisoformat(end_date)
 
-OUTPUT_FOLDER = Path("YOUR-PATH")
+settings = load_downloader_settings()
+
+project_id = settings.project_id
+season_id = settings.season_id
+tile_ids = settings.tile_ids
+overwrite = settings.overwrite
+download_full_season = settings.download_full_season
+START_DATE = settings.start_date
+END_DATE = settings.end_date
+
+OUTPUT_FOLDER = Path(os.getenv("OUTPUT_FOLDER_RESULTS"))
 OUTPUT_FOLDER.mkdir(parents=True, exist_ok=True)
 
 # category to download (water-balance, thermal-energy-balance, etc.)
-categories = ["thermal-sharpening"]
+categories = ["crop-development"]
 # Set per variable True if you'd like to download specific variables within the category
 # go to `variable_mapping.py` and set as True the variables you want to download within the category
 # If False, all variables within the category are downloaded
@@ -50,9 +71,9 @@ transfer_config = TransferConfig(use_threads=False)
 
 # Set up S3 bucket and prefix for downloading files
 s3_buckets = {
-    "static": "hy-hw-pipeline-static-data-staging",
-    "daily_preprocessed": "hy-hw-pipeline-silver-staging",
-    "daily_science_outputs": "hy-hw-pipeline-gold-staging",
+    "static": os.getenv("STATIC_BUCKET"),
+    "daily_preprocessed": os.getenv("PREPROCESSED_BUCKET"),
+    "daily_science_outputs": os.getenv("DAILY_SCIENCE_OUTPUTS_BUCKET"),
 }
 
 def build_prefix(
