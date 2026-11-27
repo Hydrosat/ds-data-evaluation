@@ -7,6 +7,24 @@ include_iw = false
 iw_prefix = "IW_"
 iw_date_column = "date"
 
+
+[aws_downloader]
+
+# Define which region and season for running the pipeline
+PROJECT_ID = "serbia-83c2ef56" 
+SEASON_ID = "2026-04-01-2026-09-15-01-a1a6ee"
+# Specify a list of tiles to download
+TILE_IDS = ["utm_20km_z34N_r251_c-8"] 
+
+# Define which dates to download data
+DOWNLOAD_FULL_SEASON = false  # true to download all dates, false to download specific date ranges
+# start and end date will be ignored if download_full_season is set to True
+# YYYY-MM-DD
+START = 2026-05-01  
+END = 2026-05-15
+
+OVERWRITE = false  # true to redownload all files
+
 [cleaning]
 duplicate_dates = "error"
 
