@@ -22,10 +22,15 @@ END = 2026-05-10
 
 OVERWRITE = false  # true to redownload all files
 
+# File types to download when a category has no variables listed (.zarr directories are kept whole)
+DATA_EXTENSIONS = [".tif", ".zarr", ".json", ".parquet"]
+
 [aws_downloader.DATA_TO_DOWNLOAD]
-pedotransfer = []
-thermal-energy-balance = ["swp-soil-moisture"]
-weather = []
+# list category = [variable_name] 
+# empty list means all variables of the category will be downloaded
+terrain = []
+water-balance = ["wb-core-soil-moisture"]
+thermal-sharpening = []
 
 
 [cleaning]
