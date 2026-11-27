@@ -12,7 +12,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dotenv import load_dotenv
 load_dotenv()
 
-from variable_mapping import get_all_variables, get_enabled_variables, get_data_type
+from variable_mapping import MAPPINGS, get_data_type
 
 @dataclass(frozen=True)
 class DownloaderSettings:
@@ -21,6 +21,7 @@ class DownloaderSettings:
     tile_ids: list[str]
     start_date: date
     end_date: date
+    data_to_download: dict[str, list[str]]
     overwrite: bool = False
     download_full_season: bool = False
 
@@ -31,12 +32,24 @@ def load_downloader_settings(path: Path | None = None) -> DownloaderSettings:
     with config_path.open("rb") as f:
         cfg = tomllib.load(f)["aws_downloader"]
 
+    # category -> variables; an empty list downloads the whole category
+    data_to_download = {
+        category: list(variables)
+        for category, variables in cfg["DATA_TO_DOWNLOAD"].items()
+    }
+    for category, variables in data_to_download.items():
+        known = MAPPINGS[get_data_type(category)][category]  # KeyError for unknown categories
+        unknown = set(variables) - set(known) if known else set()
+        if unknown:
+            raise ValueError(f"Unknown variables for {category!r}: {sorted(unknown)}")
+
     return DownloaderSettings(
         project_id=cfg["PROJECT_ID"],
         season_id=cfg["SEASON_ID"],
         tile_ids=list(cfg["TILE_IDS"]),
         start_date=cfg["START"],
         end_date=cfg["END"],
+        data_to_download=data_to_download,
         overwrite=cfg.get("OVERWRITE", False),
         download_full_season=cfg.get("DOWNLOAD_FULL_SEASON", False),
     )
@@ -47,6 +60,7 @@ settings = load_downloader_settings()
 project_id = settings.project_id
 season_id = settings.season_id
 tile_ids = settings.tile_ids
+data_to_download = settings.data_to_download
 overwrite = settings.overwrite
 download_full_season = settings.download_full_season
 START_DATE = settings.start_date
@@ -54,13 +68,6 @@ END_DATE = settings.end_date
 
 OUTPUT_FOLDER = Path(os.getenv("OUTPUT_FOLDER_RESULTS"))
 OUTPUT_FOLDER.mkdir(parents=True, exist_ok=True)
-
-# category to download (water-balance, thermal-energy-balance, etc.)
-categories = ["crop-development"]
-# Set per variable True if you'd like to download specific variables within the category
-# go to `variable_mapping.py` and set as True the variables you want to download within the category
-# If False, all variables within the category are downloaded
-per_variable = True
 
 
 # Initialize the boto3 session and S3 client with the specified AWS profile
@@ -102,16 +109,56 @@ def download_file(key: str, prefix: str, tile_id: str) -> None:
     print(f"Downloaded {relative_key}")
 
 
-# Find the newest matching static key, or daily keys within the date range
-def matching_keys(prefix: str, filename: str, data_type: str, tile_id: str, variable: str):
+DATA_EXTENSIONS = (".tif", ".zarr", ".json", ".parquet")
+
+
+def expected_names(variable: str, tile_id: str, data_type: str, scope: str) -> set[str]:
+    """File (or .zarr directory) names a variable can have, following the pipeline naming."""
+    if scope:  # pre-mosaicking layout: <tile_id>_<sentinel_tile_id>_<variable>
+        stem = f"{tile_id}_{scope}_{variable}"
+    elif data_type in ("static", "daily_preprocessed"):
+        stem = f"{tile_id}_{variable}"  # e.g. <tile_id>_slope.tif
+    else:
+        stem = variable
+    return {stem + extension for extension in DATA_EXTENSIONS}
+
+
+def selected_variable(
+    content: list[str], tile_id: str, data_type: str, scope: str, variables: list[str]
+) -> str | None:
+    """Variable a file belongs to ('' for whole category), or None if it must be skipped.
+
+    content is the path after generations/<generation_id>/; content[0] is the file or .zarr directory.
+    """
+    if content[-1] == "":  # S3 "folder" placeholder object
+        return None
+    if not variables:
+        # zarr chunks have no extension, so any object inside a .zarr directory is kept
+        is_data = any(part.endswith(".zarr") for part in content) or content[-1].lower().endswith(
+            DATA_EXTENSIONS
+        )
+        return "" if is_data else None
+    for variable in variables:
+        if content[0] in expected_names(variable, tile_id, data_type, scope):
+            return variable
+    return None
+
+
+def latest_generation_keys(prefix: str, data_type: str, tile_id: str, variables: list[str]):
+    """Yield the keys of the newest generation per day (static: once) within the date range.
+
+    With variables, only their files are listed (newest generation per variable);
+    without variables, every tif/zarr/json/parquet file of the category is listed.
+    """
     paginator = s3.get_paginator("list_objects_v2")
-    newest_by_day = {}
 
     list_kwargs = {"Bucket": BUCKET, "Prefix": prefix}
     if data_type != "static" and not download_full_season:
         # list the dates starting from the given start date
         list_kwargs["StartAfter"] = f"{prefix}{START_DATE.isoformat()}"
 
+    # (day, sentinel tile scope, variable) -> generation id -> S3 objects
+    groups: dict[tuple[str, str, str], dict[str, list[dict]]] = {}
     past_end = False
     for page in paginator.paginate(**list_kwargs):
         for item in page.get("Contents", []):
@@ -119,9 +166,7 @@ def matching_keys(prefix: str, filename: str, data_type: str, tile_id: str, vari
             parts = key[len(prefix):].split("/")
 
             if data_type == "static":
-                if len(parts) != 3 or parts[0] != "generations" or parts[2] != filename:
-                    continue
-                observation = ("static", "") # no date for static files
+                day, rest = "", parts  # no date for static files
             else:
                 try:
                     observation_date = date.fromisoformat(parts[0])
@@ -135,65 +180,54 @@ def matching_keys(prefix: str, filename: str, data_type: str, tile_id: str, vari
                         break
                     if observation_date < START_DATE:
                         continue
+                day, rest = observation_date.isoformat(), parts[1:]
 
-                # standard layout after mosaicking
-                if len(parts) == 4:
-                    if parts[1] != "generations" or parts[3] != filename:
-                        continue
-                # pre-mosaicking layout date/sentinel_tile_id/generations/generation/filename
-                elif len(parts) == 5:
-                    expected_filename = f"{tile_id}_{parts[1]}_{variable}.tif"
-                    if parts[2] != "generations" or parts[4] != expected_filename:
-                        continue
-                else:
-                    continue
+            # rest = [<sentinel_tile_id>/]generations/<generation_id>/<content...>
+            if "generations" not in rest:
+                continue
+            g = rest.index("generations")
+            if len(rest) < g + 3:
+                continue
+            scope, generation, content = "/".join(rest[:g]), rest[g + 1], rest[g + 2:]
 
-                observation = (observation_date.isoformat(), parts[1] if len(parts) == 5 else "")
-
-            previous = newest_by_day.get(observation)
-            if previous is None or (
-                item["LastModified"], key
-            ) > (
-                previous["LastModified"], previous["Key"]
-            ):
-                newest_by_day[observation] = item
-
+            variable = selected_variable(content, tile_id, data_type, scope, variables)
+            if variable is None:
+                continue
+            groups.setdefault((day, scope, variable), {}).setdefault(generation, []).append(item)
         if past_end:
             break
 
-    for observation, item in sorted(newest_by_day.items()):
-        print(
-            f"Selected {' / '.join(part for part in observation if part)}: {item['Key']} "
-            f"(modified {item['LastModified']})"
+    for variable in variables:
+        if not any(group[2] == variable for group in groups):
+            print(f"WARNING: no files found for variable '{variable}' under {prefix}")
+
+    for (day, scope, variable), generations in sorted(groups.items()):
+        latest = max(
+            generations,
+            key=lambda generation: (max(i["LastModified"] for i in generations[generation]), generation),
         )
-        yield item["Key"]
+        print(
+            f"Selected {' / '.join(p for p in (day, scope, variable) if p) or 'all'}: "
+            f"generation {latest} ({len(generations[latest])} files)"
+        )
+        for item in generations[latest]:
+            yield item["Key"]
 
 
 downloaded = 0
 with ThreadPoolExecutor(max_workers=8) as executor:
     for tile_id in tile_ids:
-        for category in categories:
+        for category, variables in data_to_download.items():
             data_type = get_data_type(category)
             BUCKET = s3_buckets[data_type]
             prefix = build_prefix(project_id, season_id, tile_id, category)
-            variables = (
-                get_enabled_variables(category)
-                if per_variable
-                else get_all_variables(category)
-            )
-            for variable in variables:
-                if data_type == 'static' or data_type == 'daily_preprocessed':
-                    # Static filenames are prefixed with the tile id, e.g. <tile_id>_slope.tif
-                    FILENAME = f"{tile_id}_{variable}.tif"
-                else:
-                    FILENAME = f"{variable}.tif"
-                print(f"--- {tile_id} / {category} / {variable} ---")
-                keys = list(matching_keys(prefix, FILENAME, data_type, tile_id, variable))
-                downloaded += sum(
-                    1
-                    for _ in executor.map(
-                        lambda key: download_file(key, prefix, tile_id), keys
-                    )
+            print(f"--- {tile_id} / {category} ({', '.join(variables) or 'all'}) ---")
+            keys = list(latest_generation_keys(prefix, data_type, tile_id, variables))
+            downloaded += sum(
+                1
+                for _ in executor.map(
+                    lambda key: download_file(key, prefix, tile_id), keys
                 )
+            )
 print(f"Downloaded {downloaded} files to {OUTPUT_FOLDER.resolve()}")
 
