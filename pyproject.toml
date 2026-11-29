@@ -10,4 +10,9 @@ dependencies = [
     "boto3>=1.44.10",
     "python-dotenv>=1.2.4",
     "joblib>=1.6.0",
+    "geopandas>=1.2.0",
+    "rasterio>=1.5.2",
+    "rasterstats>=0.21.0",
+    "pyarrow>=26.0.1",
+    "shapely>=2.2.0",
 ]

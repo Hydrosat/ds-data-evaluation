@@ -18,7 +18,7 @@ DOWNLOAD_FULL_SEASON = false  # true to download all dates, false to download sp
 # start and end date will be ignored if download_full_season is set to True
 # YYYY-MM-DD
 START = 2026-05-01  
-END = 2026-05-10
+END = 2026-05-05
 
 OVERWRITE = false  # true to redownload all files
 
@@ -30,9 +30,12 @@ DATA_EXTENSIONS = [".tif", ".zarr", ".geoparquet"]
 # empty list means all variables of the category will be downloaded
 terrain = []
 water-balance = ["wb-core-soil-moisture"]
-thermal-sharpening = []
+thermal-energy-balance = ["swp-soil-moisture"]
 vector-results = []  # geoparquet products (e.g. WTR_TRCK), all downloaded
 
+[csv_generator]
+# true to get min, max and valid_pixel_count for the variables computed from tifs (zonal stats); false writes only the mean
+EXTRA_STATS = false
 
 
 [cleaning]
