@@ -202,7 +202,11 @@ def _parse_plotting(plotting: dict) -> dict:
     return {"dpi": dpi, "colors": dict(colors)}
 
 
-def _parse_comparisons(items: list[dict]) -> tuple[Comparison, ...]:
+def _parse_comparisons(
+    items: list[dict],
+    season_start: date,
+) -> tuple[Comparison, ...]:
+    
     if not isinstance(items, list) or not items:
         raise ValueError("comparisons must be a nonempty array of TOML tables")
 
@@ -211,16 +215,12 @@ def _parse_comparisons(items: list[dict]) -> tuple[Comparison, ...]:
         if not isinstance(item, dict):
             raise ValueError("Each comparison must be a TOML table")
         values = dict(item)
-        if isinstance(values.get("baseline_date"), str):
-            values["baseline_date"] = date.fromisoformat(values["baseline_date"])
+        values.pop("baseline_date", None)
+        values.pop("baseline_dates", None)
 
-        baselines = values.get("baseline_dates", {})
-        if not isinstance(baselines, dict):
-            raise ValueError("baseline_dates must be a field-to-date table")
-        values["baseline_dates"] = {
-            field_id: date.fromisoformat(value) if isinstance(value, str) else value
-            for field_id, value in baselines.items()
-        }
+        if values.get("mode") == "cumulative":
+            values["baseline_date"] = season_start
+
         comparisons.append(Comparison(**values))
 
     if len({item.name for item in comparisons}) != len(comparisons):
@@ -248,7 +248,16 @@ def load_settings(path: Path) -> Settings:
     if duplicate_dates not in {"error", "mean"}:
         raise ValueError("duplicate_dates must be 'error' or 'mean'")
 
-    comparisons = _parse_comparisons(raw["comparisons"])
+    season_start = raw["aws_downloader"]["START"]
+    if isinstance(season_start, str):
+        season_start = date.fromisoformat(season_start)
+    if type(season_start) is not date:
+        raise ValueError("aws_downloader.START must be a date")
+
+    comparisons = _parse_comparisons(
+        raw["comparisons"],
+        season_start,
+    )
 
     return Settings(
         **inputs,
@@ -260,34 +269,5 @@ def load_settings(path: Path) -> Settings:
 def resolve_comparison(
     comparison: Comparison,
     field_id: str,
-) -> Comparison | None:
-    needs_baseline = (
-        comparison.mode == "cumulative"
-        and "daily_increment" in (
-            comparison.hw_representation,
-            comparison.sensor_representation,
-        )
-    )
-
-    if not needs_baseline:
+    ) -> Comparison:
         return comparison
-
-    baseline = comparison.baseline_dates.get(
-        field_id,
-        comparison.baseline_date,
-    )
-
-    if baseline is None:
-        logger.warning(
-            "%s: no accumulation baseline configured for field %r; "
-            "skipping comparison",
-            comparison.name,
-            field_id,
-        )
-        return None
-    
-    return replace(
-        comparison,
-        baseline_date=baseline,
-        baseline_dates={},
-    )

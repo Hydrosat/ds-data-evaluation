@@ -13,22 +13,17 @@ PROJECT_ID = "kazakhstan-zhambyl-08beff9a"
 SEASON_ID = "2026-05-01-2026-11-30-01-a12fe1"
 TILE_IDS = ["utm_20km_z42N_r238_c10"]
 
-# Define which dates to download data
-DOWNLOAD_FULL_SEASON = true  # true to download all dates, false to download specific date ranges
-# start and end date will be ignored if download_full_season is set to True
-# YYYY-MM-DD
+DOWNLOAD_FULL_SEASON = true
 START = 2026-05-01  
 END = 2026-09-30
-
 OVERWRITE = false  # true to redownload all files
 
-# File types to download when a category has no variables listed (.zarr directories are kept whole)
 DATA_EXTENSIONS = [".tif", ".zarr", ".geoparquet"]
 
 [aws_downloader.DATA_TO_DOWNLOAD]
 # list category = [variable_name] 
 # empty list means all variables of the category will be downloaded
-terrain = []
+# terrain = []
 water-balance = ["applied-water", "evapotranspiration-actual-daily"]
 # thermal-energy-balance = ["swp-soil-moisture", ]
 vector-results = []  # geoparquet products (e.g. WTR_TRCK), all downloaded
@@ -37,10 +32,8 @@ vector-results = []  # geoparquet products (e.g. WTR_TRCK), all downloaded
 # true to get min, max and valid_pixel_count for the variables computed from tifs (zonal stats); false writes only the mean
 EXTRA_STATS = false
 
-
 [cleaning]
 duplicate_dates = "error"
-
 
 [[comparisons]]
 name = "Applied Water"
@@ -79,13 +72,6 @@ hw_representation = "daily_increment"
 sensor_representation = "cumulative"
 mode = "cumulative"
 
-[comparisons.baseline_dates]
-"01a12fe1-e5b1-757b-8cb1-3f5cf1bb3560" = 2026-06-29
-"01a12fe1-e5b0-7710-8ab3-0614b5eecd28" = 2026-07-16
-"01a12fe1-e5ac-7fdc-b6f1-1e02bcddb9c5" = 2026-07-10
-"01a12fe1-e5ac-7c30-ad93-e6c11c40772e" = 2026-06-16
-"01a12fe1-e5a6-72b6-bf6e-a9c01e5380cc" = 2026-09-26
-"01a12fe1-e5aa-75c5-9134-9dfce4dd5a72" = 2026-06-29
 
 [plotting]
 dpi = 200
