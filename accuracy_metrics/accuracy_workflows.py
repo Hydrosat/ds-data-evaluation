@@ -16,8 +16,10 @@ def find_csv(folder: Path, prefixes: tuple[str, ...]) -> Path:
     path = find_source_file(folder, lowered)
 
     if path is None:
-        raise ValueError(
-            f"{folder}: expected one CSV for {prefixes}, found 0"
+        logger.warning(
+            "%s: expected one CSV for %s, found 0; skipping field",
+            folder,
+            prefixes,
         )
 
     return path
@@ -48,6 +50,8 @@ def run_accuracy(
             continue
 
         sensor_path = find_csv(folder, settings.sensor_prefixes)
+        if sensor_path is None:
+            continue
 
         hw = read_clean_csv(
             hw_path,
@@ -97,11 +101,14 @@ def run_accuracy(
                 )
                 continue
             resolved = resolve_comparison(item, folder.name)
+            if resolved is None:
+                continue
+
             aligned = prepare_comparison(
-            hw[item.hw_column],
-            sensor[item.sensor_column],
-            resolved,
-        )
+                hw[item.hw_column],
+                sensor[item.sensor_column],
+                resolved,
+            )
 
             # Continue with the existing accuracy calculation.
             aligned["SAT_Accuracy"] = relative_accuracy(
