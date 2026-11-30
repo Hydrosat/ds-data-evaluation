@@ -3,6 +3,9 @@ from pathlib import Path
 import tomllib
 from dataclasses import dataclass, field, replace
 from matplotlib.colors import is_color_like
+import logging
+
+logger = logging.getLogger(__name__)
 
 @dataclass(frozen=True)
 class Comparison:
@@ -228,9 +231,11 @@ def load_settings(path: Path) -> Settings:
     with path.open("rb") as stream:
         raw = tomllib.load(stream)
 
-    if set(raw) != {"input", "cleaning", "comparisons", "plotting"}:
+    required = {"input", "cleaning", "comparisons", "plotting"}
+    missing = required - set(raw)
+    if missing:
         raise ValueError(
-            "Expected input, cleaning, comparisons, and plotting sections"
+            f"Missing required configuration sections: {', '.join(sorted(missing))}"
         )
 
     plotting = _parse_plotting(raw["plotting"])
@@ -255,7 +260,7 @@ def load_settings(path: Path) -> Settings:
 def resolve_comparison(
     comparison: Comparison,
     field_id: str,
-) -> Comparison:
+) -> Comparison | None:
     needs_baseline = (
         comparison.mode == "cumulative"
         and "daily_increment" in (
@@ -273,11 +278,14 @@ def resolve_comparison(
     )
 
     if baseline is None:
-        raise ValueError(
-            f"{comparison.name}: no accumulation baseline "
-            f"configured for field {field_id!r}"
+        logger.warning(
+            "%s: no accumulation baseline configured for field %r; "
+            "skipping comparison",
+            comparison.name,
+            field_id,
         )
-
+        return None
+    
     return replace(
         comparison,
         baseline_date=baseline,
