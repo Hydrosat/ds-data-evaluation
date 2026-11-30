@@ -25,7 +25,7 @@ def main():
     outputs = run_accuracy(input_dir, output_dir, settings)
 
     for name, path in outputs.items():
-        print(f"{name}: {path}")
+       print(f"{name}: {path}")
 
 
 if __name__ == "__main__":
