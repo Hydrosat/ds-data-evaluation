@@ -180,7 +180,7 @@ def write_field_csvs(fields: pd.DataFrame, output_dir: Path, hw_prefix: str) -> 
     """Write <output_dir>/<field_id>/<hw_prefix><field_id>.csv, the layout run_accuracy reads."""
     table = pd.DataFrame(fields.drop(columns=["geometry", "_day"]))
     written = []
-    for field_id, field_df in table.groupby("field_id"):
+    for field_id, field_df in table.groupby("external_field_id"):
         path = output_dir / field_id / f"{hw_prefix}{field_id}.csv"
         path.parent.mkdir(parents=True, exist_ok=True)
         field_df.set_index("result_date").sort_index().to_csv(path)
