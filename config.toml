@@ -1,12 +1,3 @@
-[input]
-hw_prefix = "HW_"
-sensor_prefixes = ["sensor_", "sensors_"]
-hw_date_column = "result_date"
-sensor_date_column = "date"
-include_iw = false
-iw_prefix = "IW_"
-iw_date_column = "date"
-
 
 [aws_downloader]
 PROJECT_ID = "kazakhstan-zhambyl-08beff9a" 
@@ -27,6 +18,19 @@ DATA_EXTENSIONS = [".tif", ".zarr", ".geoparquet"]
 water-balance = ["applied-water", "evapotranspiration-actual-daily"]
 # thermal-energy-balance = ["swp-soil-moisture", ]
 vector-results = []  # geoparquet products (e.g. WTR_TRCK), all downloaded
+
+
+##########
+
+[input]
+hw_prefix = "HW_"
+sensor_prefixes = ["sensor_", "sensors_"]
+hw_date_column = "result_date"
+sensor_date_column = "date"
+include_iw = false
+iw_prefix = "IW_"
+iw_date_column = "date"
+
 
 [csv_generator]
 # true to get min, max and valid_pixel_count for the variables computed from tifs (zonal stats); false writes only the mean
