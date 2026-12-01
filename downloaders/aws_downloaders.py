@@ -13,8 +13,6 @@ from dotenv import load_dotenv
 load_dotenv()
 
 from downloaders.variable_mapping import MAPPINGS, get_data_type
-
-
 @dataclass(frozen=True)
 class DownloaderSettings:
     project_id: str

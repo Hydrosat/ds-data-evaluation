@@ -16,3 +16,4 @@ dependencies = [
     "pyarrow>=26.0.1",
     "shapely>=2.2.0",
 ]
+

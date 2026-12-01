@@ -21,12 +21,11 @@ def main():
     run_download(config_path)
     run_csv_generation(config_path, input_dir)
 
-    settings = load_settings(config_path)
-    outputs = run_accuracy(input_dir, output_dir, settings)
+    #settings = load_settings(config_path)
+    #outputs = run_accuracy(input_dir, output_dir, settings)
 
-    for name, path in outputs.items():
-       print(f"{name}: {path}")
-
+   #for name, path in outputs.items():
+      # print(f"{name}: {path}")
 
 if __name__ == "__main__":
     main()

@@ -30,7 +30,6 @@ static = {
         "van_genuchten_n"
     ]
 }
-
 daily_science_outputs = {
     "atmosphere": [
         "actual-vapour-pressure-daily",
