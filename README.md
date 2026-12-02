@@ -19,24 +19,22 @@ included as a plot overlay; it is not included in the exported accuracy metrics.
 6. Run the tool from the project root:
 
    ```bash
-   .venv/bin/python main.py
-    ```
+   uv run python main.py
+   ```
+
 ## Quick Start
 
-Requires Python 3.13 or newer. The commands below use [uv](https://docs.astral.sh/uv/)
-to install the dependencies declared in [pyproject.toml](pyproject.toml).
-Run them from the project root:
+Requires Python 3.13 or newer and [uv](https://docs.astral.sh/uv/). From the
+project root, on Windows, macOS, and Linux, to sync your virtual environment with an 
+updated lockfile (uv.lock) and/or project environment (pyproject.toml) use:
 
 ```bash
-uv venv --python 3.14 .venv
-uv pip install --python .venv/bin/python -r pyproject.toml
+uv sync
 ```
 
-For the existing workspace environment, install dependencies with:
-
-```bash
-uv pip install --python ./ds-data-evaluation/bin/python -r pyproject.toml
-```
+This creates a `.venv` in the project root. Run all commands with `uv run`
+(for example `uv run python main.py`) so no manual environment activation or
+OS-specific interpreter path is needed.
 
 Create a `.env` file in the project root with these values:
 
@@ -50,7 +48,7 @@ CONFIG_TOML=/absolute/path/to/ds-data-evaluation/config.toml
 variables take precedence over values in `.env`. All three variables are
 required. 
 
-You can use the `example_env` file with pre-filles dummy values. Simply rename the file to `.env` and modify the correct values.
+You can use the `example_env` file with pre-filled dummy values. Simply rename the file to `.env` and modify the correct values.
 
 ## Input Layout
 **This will change as soon as we get the field database running. Instead of the ground data, the user will be providing access to the DB**
@@ -294,7 +292,7 @@ pipeline outputs from AWS S3 buckets. Which data exists per category is listed i
 3. Run from the project root:
 
    ```bash
-   .venv/bin/python -m downloaders.aws_downloaders
+   uv run python -m downloaders.aws_downloaders
    ```
 
 ### Configuration
