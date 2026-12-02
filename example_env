@@ -1,4 +1,4 @@
-## !!!!RENAME THIA FILE TO .env
+## !!!!RENAME THIS FILE TO .env
 
 INPUT_FOLDER=/absolute/path/to/input
 OUTPUT_FOLDER=/absolute/path/to/output
