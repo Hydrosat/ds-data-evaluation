@@ -8,6 +8,7 @@ from datetime import date
 import boto3
 from botocore.config import Config
 from concurrent.futures import ThreadPoolExecutor
+from config import AWSConfig
 
 from dotenv import load_dotenv
 load_dotenv()
@@ -27,33 +28,23 @@ class DownloaderSettings:
     overwrite: bool = False
     download_full_season: bool = False
 
-def load_downloader_settings(path: Path | None = None) -> DownloaderSettings:
-    """Load the [aws_downloader] section of the TOML config (defaults to $CONFIG_TOML)."""
-    config_path = Path(path or os.environ["CONFIG_TOML"])
-    with config_path.open("rb") as f:
-        cfg = tomllib.load(f)["aws_downloader"]
-
-    # category -> variables; an empty list downloads the whole category
-    data_to_download = {
-        category: list(variables)
-        for category, variables in cfg["DATA_TO_DOWNLOAD"].items()
-    }
-    for category, variables in data_to_download.items():
-        known = MAPPINGS[get_data_type(category)][category]  # KeyError for unknown categories
+def downloader_settings_from_config(cfg: AWSConfig) -> DownloaderSettings:
+    for category, variables in cfg.DATA_TO_DOWNLOAD.items():
+        known = MAPPINGS[get_data_type(category)][category]
         unknown = set(variables) - set(known) if known else set()
         if unknown:
             raise ValueError(f"Unknown variables for {category!r}: {sorted(unknown)}")
 
     return DownloaderSettings(
-        project_id=cfg["PROJECT_ID"],
-        season_id=cfg["SEASON_ID"],
-        tile_ids=list(cfg["TILE_IDS"]),
-        start_date=cfg["START"],
-        end_date=cfg["END"],
-        data_to_download=data_to_download,
-        data_extensions=tuple(ext.lower() for ext in cfg["DATA_EXTENSIONS"]),
-        overwrite=cfg.get("OVERWRITE", False),
-        download_full_season=cfg.get("DOWNLOAD_FULL_SEASON", False),
+        project_id=cfg.PROJECT_ID,
+        season_id=cfg.SEASON_ID,
+        tile_ids=cfg.TILE_IDS,
+        start_date=cfg.START,
+        end_date=cfg.END,
+        data_to_download=cfg.DATA_TO_DOWNLOAD,
+        data_extensions=tuple(ext.lower() for ext in cfg.DATA_EXTENSIONS),
+        overwrite=cfg.OVERWRITE,
+        download_full_season=cfg.DOWNLOAD_FULL_SEASON,
     )
 
 
@@ -214,9 +205,9 @@ def latest_generation_keys(
             yield item["Key"]
 
 
-def run_download(config_path: Path | None = None) -> int:
+def run_download(config: AWSConfig) -> int:
     """Download the data selected in the [aws_downloader] config section; returns the file count."""
-    settings = load_downloader_settings(config_path)
+    settings = downloader_settings_from_config(config)
 
     output_folder = Path(os.environ["OUTPUT_FOLDER_RESULTS"])
     output_folder.mkdir(parents=True, exist_ok=True)

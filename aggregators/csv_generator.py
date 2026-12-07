@@ -1,14 +1,13 @@
 import logging
 import os
-import tomllib
 from pathlib import Path
-
+from config import Config
+from downloaders.aws_downloaders import downloader_settings_from_config
 import geopandas as gpd
 import pandas as pd
 import rasterio
 from rasterstats import zonal_stats
 
-from downloaders.aws_downloaders import load_downloader_settings
 from downloaders.variable_mapping import get_data_type
 
 logger = logging.getLogger(__name__)
@@ -16,13 +15,6 @@ logger = logging.getLogger(__name__)
 VECTOR_CATEGORY = "vector-results"
 PREFIXED_TYPES = ("static", "daily_preprocessed")  # files named <tile_id>_<variable>.tif
 
-
-def load_csv_settings(config_path: Path) -> tuple[bool, str]:
-    """(EXTRA_STATS of [csv_generator], hw_prefix of [input])."""
-    with config_path.open("rb") as f:
-        cfg = tomllib.load(f)
-    extra_stats = cfg.get("csv_generator", {}).get("EXTRA_STATS", False)
-    return extra_stats, cfg.get("input", {}).get("hw_prefix", "HW_")
 
 #TODO change, maybe no need to get latest generation because the files are already downloaded by the latest generation
 def latest_generation_file(folder: Path, filename: str) -> Path | None:
@@ -188,12 +180,11 @@ def write_field_csvs(fields: pd.DataFrame, output_dir: Path, hw_prefix: str) -> 
     return written
 
 
-def run_csv_generation(config_path: Path, output_dir: Path) -> list[Path]:
-    """Build the HW_ CSVs from the data fetched by run_download."""
-    # get downloaded data output directories 
-    settings = load_downloader_settings(config_path)
-    # load settings for CSV generation
-    extra_stats, hw_prefix = load_csv_settings(config_path)
+def run_csv_generation(config: Config, output_dir: Path) -> list[Path]:
+    settings = downloader_settings_from_config(config.aws_downloader)
+    extra_stats = config.csv_generator.EXTRA_STATS
+    hw_prefix = config.input.hw_prefix
+
     season_dir = Path(os.environ["OUTPUT_FOLDER_RESULTS"]) / settings.project_id / settings.season_id
 
     frames = []

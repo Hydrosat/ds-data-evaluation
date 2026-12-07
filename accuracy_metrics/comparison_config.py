@@ -1,9 +1,8 @@
 from datetime import date
-from pathlib import Path
-import tomllib
 from dataclasses import dataclass, field, replace
 from matplotlib.colors import is_color_like
 import logging
+from config import Config
 
 logger = logging.getLogger(__name__)
 
@@ -227,10 +226,8 @@ def _parse_comparisons(
         raise ValueError("Comparison names must be unique")
     return tuple(comparisons)
 
-def load_settings(path: Path) -> Settings:
-    with path.open("rb") as stream:
-        raw = tomllib.load(stream)
-
+def _settings_from_raw(raw: dict):
+    
     required = {"input", "cleaning", "comparisons", "plotting"}
     missing = required - set(raw)
     if missing:
@@ -265,6 +262,9 @@ def load_settings(path: Path) -> Settings:
         duplicate_dates=duplicate_dates,
         comparisons=comparisons,
     )
+
+def settings_from_config(config: Config) -> Settings:
+    return _settings_from_raw(config.model_dump(exclude_none=True))
 
 def resolve_comparison(
     comparison: Comparison,
