@@ -1,6 +1,5 @@
 import logging
 import re
-from dataclasses import replace
 from pathlib import Path
 
 import matplotlib
@@ -12,7 +11,7 @@ import pandas as pd
 
 from accuracy_metrics.accuracy_metrics import rmse
 from accuracy_metrics.comparison import IncompleteDailyIncrementsError, prepare_series
-from accuracy_metrics.comparison_config import Comparison
+from config import ComparisonConfig
 
 logger = logging.getLogger(__name__)
 
@@ -20,7 +19,7 @@ logger = logging.getLogger(__name__)
 def save_cumulative_plot(
     hw: pd.Series,
     sensor: pd.Series,
-    comparison: Comparison,
+    comparison: ComparisonConfig,
     field_id: str,
     plots_folder: Path,
     *,
@@ -48,11 +47,12 @@ def save_cumulative_plot(
         return None
 
     start, end = shared[0], shared[-1]
-    cumulative = replace(
-        comparison,
-        mode="cumulative",
-        baseline_date=start.date(),
-    )
+    cumulative = ComparisonConfig.model_validate({
+        **comparison.model_dump(),
+        "mode": "cumulative",
+        "baseline_date": start.date(),
+    }).validate_ready()
+
     return save_variable_plot(
         hw.sort_index().loc[start:end],
         sensor.sort_index().loc[start:end],
@@ -68,7 +68,7 @@ def save_cumulative_plot(
 def save_variable_plot(
     hw: pd.Series,
     sensor: pd.Series,
-    comparison: Comparison,
+    comparison: ComparisonConfig,
     field_id: str,
     plots_folder: Path,
     *,
@@ -96,7 +96,6 @@ def save_variable_plot(
         measured = measured.loc[:end]
         if iw is not None:
             iw = iw.sort_index().loc[:end]
-    
     plot_comparison = comparison
     if comparison.mode == "interval":
         covered_readings = measured.loc[model.index[0]:model.index[-1]]
@@ -108,11 +107,12 @@ def save_variable_plot(
             )
             return None
         # Metrics collapse this interval to one row; plots retain the counter.
-        plot_comparison = replace(
-            comparison,
-            mode="cumulative",
-            baseline_date=covered_readings.index[0].date(),
-        )
+        plot_comparison = ComparisonConfig.model_validate({
+            **comparison.model_dump(),
+            "mode": "cumulative",
+            "baseline_date": covered_readings.index[0].date(),
+        }).validate_ready()
+
         start, end = covered_readings.index[0], covered_readings.index[-1]
         hw = hw.loc[start:end].copy()
         hw.loc[start] = 0.0
@@ -164,15 +164,7 @@ def save_variable_plot(
             iw = iw.loc[:valid_iw.index[-1]]
             iw_representation = comparison.iw_representation or comparison.hw_representation
             iw_comparison = plot_comparison
-            if (
-                iw_representation == "daily_increment"
-                and plot_comparison.mode == "cumulative"
-                and plot_comparison.baseline_date is None
-            ):
-                iw_comparison = replace(
-                    plot_comparison,
-                    baseline_date=comparison.baseline_dates.get(field_id),
-                )
+            
             try:
                 iw_values = prepare_series(
                     iw,
