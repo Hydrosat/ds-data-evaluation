@@ -26,6 +26,7 @@ def find_source_file(
     folder: Path,
     prefixes: tuple[str, ...],
 ) -> Path | None:
+    prefixes = tuple(prefix.lower() for prefix in prefixes)
     matches = sorted(
         path
         for path in folder.iterdir()
@@ -172,6 +173,7 @@ def process_comparison(folder, hw, sensor, iw, item, settings, output_dir):
         sensor[item.sensor_column],
         item,
     )
+    
     aligned["SAT_Accuracy"] = relative_accuracy(
         aligned["Model"], aligned["Measured"]
     )
