@@ -2,7 +2,6 @@
 AWS downloaders for fetching geospatial and raster data from S3.
 """
 import os
-import tomllib
 from dataclasses import dataclass
 from boto3.s3.transfer import TransferConfig
 from pathlib import Path

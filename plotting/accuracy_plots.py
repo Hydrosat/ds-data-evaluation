@@ -96,6 +96,7 @@ def save_variable_plot(
         measured = measured.loc[:end]
         if iw is not None:
             iw = iw.sort_index().loc[:end]
+    
     plot_comparison = comparison
     if comparison.mode == "interval":
         covered_readings = measured.loc[model.index[0]:model.index[-1]]

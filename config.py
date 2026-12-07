@@ -10,6 +10,7 @@ from pathlib import Path
 from datetime import date
 from typing import Literal, Self
 from downloaders.variable_mapping import get_data_type, MAPPINGS
+from dataclasses import dataclass
 
 from pydantic import (
     BaseModel,
@@ -17,10 +18,10 @@ from pydantic import (
     Field,
     model_validator,
     StringConstraints,
-    field_validator
+    field_validator,
+    
 )
 NonEmpty = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
-
 
 class BaseConfig(BaseModel):
     model_config = ConfigDict(
@@ -91,8 +92,6 @@ class CleaningConfig(BaseConfig):
     model_config = ConfigDict(extra="forbid")
     duplicate_dates: Literal["error", "mean"]
 
-
-
 Representation = Literal["daily_value", "daily_increment", "cumulative"]
 class ComparisonConfig(BaseConfig):
     name: NonEmpty
@@ -158,6 +157,21 @@ class PlottingConfig(BaseConfig):
             raise ValueError("colors must contain valid Matplotlib colors")
         return colors
 
+@dataclass(frozen=True)
+class Settings:
+    hw_prefix: str
+    sensor_prefixes: tuple[str, ...]
+    hw_date_column: str
+    sensor_date_column: str
+    duplicate_dates: str
+    comparisons: tuple[ComparisonConfig, ...]
+    dpi: int
+    colors: dict[str, str]
+    include_iw: bool = False
+    iw_prefix: str = "IW_"
+    iw_date_column: str = "date"
+
+
 class Config(BaseConfig):
     input: InputConfig
     aws_downloader: AWSConfig
@@ -181,4 +195,84 @@ class Config(BaseConfig):
             raise ValueError("Comparison names must be unique")
         return comparisons
 
+def _parse_input(inputs: dict) -> dict:
+    if not isinstance(inputs, dict):
+        raise ValueError("input must be a TOML table")
     
+    expected_inputs = {
+        "hw_prefix",
+        "sensor_prefixes",
+        "hw_date_column",
+        "sensor_date_column",
+    }
+    optional_inputs = {"include_iw", "iw_prefix", "iw_date_column"}
+    if (
+        not expected_inputs.issubset(inputs)
+        or set(inputs) - expected_inputs - optional_inputs
+    ):
+        raise ValueError(
+            f"input requires {sorted(expected_inputs)}; "
+            f"optional keys are {sorted(optional_inputs)}"
+        )
+
+    include_iw = inputs.get("include_iw", False)
+    if not isinstance(include_iw, bool):
+        raise ValueError("input.include_iw must be true or false")
+
+    iw_prefix = inputs.get("iw_prefix", "IW_")
+    iw_date_column = inputs.get("iw_date_column", "date")
+    for key, value in (
+        ("iw_prefix", iw_prefix),
+        ("iw_date_column", iw_date_column),
+    ):
+        if not isinstance(value, str) or not value.strip():
+            raise ValueError(f"input.{key} must be a nonempty string")
+
+    for key in ("hw_prefix", "hw_date_column", "sensor_date_column"):
+        if not isinstance(inputs[key], str) or not inputs[key].strip():
+            raise ValueError(f"input.{key} must be a nonempty string")
+
+    prefixes = inputs["sensor_prefixes"]
+    if (
+        not isinstance(prefixes, list)
+        or not prefixes
+        or not all(isinstance(item, str) and item.strip() for item in prefixes)
+    ):
+        raise ValueError("sensor_prefixes must be a nonempty list of strings")
+
+    return {
+        "hw_prefix": inputs["hw_prefix"],
+        "sensor_prefixes": tuple(prefixes),
+        "hw_date_column": inputs["hw_date_column"],
+        "sensor_date_column": inputs["sensor_date_column"],
+        "include_iw": include_iw,
+        "iw_prefix": iw_prefix,
+        "iw_date_column": iw_date_column,
+    }
+
+def _parse_comparisons(
+    items: list[ComparisonConfig],
+    season_start: date,
+) -> tuple[ComparisonConfig, ...]:
+    comparisons = []
+    for item in items:
+        values = item.model_dump()
+        values["baseline_date"] = season_start if item.mode == "cumulative" else None
+        comparison = ComparisonConfig.model_validate(values)
+        comparisons.append(comparison.validate_ready())
+    return tuple(comparisons)
+
+def settings_from_config(config: Config) -> Settings:
+    inputs = _parse_input(config.input.model_dump(exclude_none=True))
+    plotting = config.plotting.model_dump()
+    comparisons = _parse_comparisons(
+        config.comparisons,
+        config.aws_downloader.START,
+    )
+
+    return Settings(
+        **inputs,
+        **plotting,
+        duplicate_dates=config.cleaning.duplicate_dates,
+        comparisons=comparisons,
+    )
