@@ -52,7 +52,6 @@ def save_cumulative_plot(
         comparison,
         mode="cumulative",
         baseline_date=start.date(),
-        baseline_dates={},
     )
     return save_variable_plot(
         hw.sort_index().loc[start:end],
@@ -173,7 +172,6 @@ def save_variable_plot(
                 iw_comparison = replace(
                     plot_comparison,
                     baseline_date=comparison.baseline_dates.get(field_id),
-                    baseline_dates={},
                 )
             try:
                 iw_values = prepare_series(

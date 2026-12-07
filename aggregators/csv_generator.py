@@ -2,7 +2,6 @@ import logging
 import os
 from pathlib import Path
 from config import Config
-from downloaders.aws_downloaders import downloader_settings_from_config
 import geopandas as gpd
 import pandas as pd
 import rasterio
@@ -41,8 +40,12 @@ def load_tile_fields(tile_dir: Path, tile_id: str) -> gpd.GeoDataFrame | None:
         logger.warning("No vector-results geoparquet found for %s", tile_id)
         return None
 
-    gdf = pd.concat([gpd.read_parquet(p) for p in paths], ignore_index=True)
-    gdf = gpd.GeoDataFrame(gdf, geometry="geometry", crs=gpd.read_parquet(paths[0]).crs)
+    frames = [gpd.read_parquet(path) for path in paths]
+    gdf = gpd.GeoDataFrame(
+        pd.concat(frames, ignore_index=True),
+        geometry="geometry",
+        crs=frames[0].crs,
+        )
     geometries = gdf.drop_duplicates("field_id").set_index("field_id").geometry
 
     # products of the same field and day become one row
@@ -181,19 +184,19 @@ def write_field_csvs(fields: pd.DataFrame, output_dir: Path, hw_prefix: str) -> 
 
 
 def run_csv_generation(config: Config, output_dir: Path) -> list[Path]:
-    settings = downloader_settings_from_config(config.aws_downloader)
+    settings = config.aws_downloader
     extra_stats = config.csv_generator.EXTRA_STATS
     hw_prefix = config.input.hw_prefix
 
-    season_dir = Path(os.environ["OUTPUT_FOLDER_RESULTS"]) / settings.project_id / settings.season_id
+    season_dir = Path(os.environ["OUTPUT_FOLDER_RESULTS"]) / settings.PROJECT_ID / settings.SEASON_ID
 
     frames = []
-    for tile_id in settings.tile_ids:
+    for tile_id in settings.TILE_IDS:
         tile_dir = season_dir / tile_id
         fields = load_tile_fields(tile_dir, tile_id)
         if fields is not None:
             frames.append(
-                add_zonal_stats(fields, tile_dir, tile_id, settings.data_to_download, extra_stats)
+                add_zonal_stats(fields, tile_dir, tile_id, settings.DATA_TO_DOWNLOAD, extra_stats)
             )
     if not frames:
         return []

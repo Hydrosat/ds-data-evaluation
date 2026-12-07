@@ -2,7 +2,7 @@ from datetime import date
 from dataclasses import dataclass, field, replace
 from matplotlib.colors import is_color_like
 import logging
-from config import Config
+from config import Config, ComparisonConfig
 
 logger = logging.getLogger(__name__)
 
@@ -15,7 +15,6 @@ class Comparison:
     sensor_representation: str
     mode: str
     baseline_date: date | None = None
-    baseline_dates: dict[str, date] = field(default_factory=dict)
     iw_column: str | None = None
     iw_representation: str | None = None
 
@@ -25,16 +24,6 @@ class Comparison:
             for value in (self.name, self.hw_column, self.sensor_column)
         ):
             raise ValueError("Comparison names and columns must be nonempty strings")
-
-        for field_id, baseline in self.baseline_dates.items():
-            if not isinstance(field_id, str) or not field_id.strip():
-                raise ValueError(f"{self.name}: field IDs must be nonempty strings")
-
-            if type(baseline) is not date:
-                raise ValueError(
-                    
-                f"{self.name}: invalid baseline date for field {field_id}"
-            )
 
         representations = {"daily_value", "daily_increment", "cumulative"}
         if self.iw_column is not None and (
@@ -62,7 +51,7 @@ class Comparison:
                     f"{self.name}: interval mode requires daily HW increments "
                     "and cumulative sensor readings"
                 )
-            if self.baseline_date is not None or self.baseline_dates:
+            if self.baseline_date is not None:
                 raise ValueError(
                     f"{self.name}: interval mode uses the first sensor date, "
                     "not baseline_date"
@@ -94,7 +83,7 @@ class Comparison:
             if (
                 "daily_increment" in representations
                 and self.baseline_date is None
-                and not self.baseline_dates
+
             ):
                 raise ValueError(
                     f"{self.name}: accumulating daily increments "
@@ -179,92 +168,31 @@ def _parse_input(inputs: dict) -> dict:
         "iw_date_column": iw_date_column,
     }
 
-def _parse_plotting(plotting: dict) -> dict:
-    if not isinstance(plotting, dict) or set(plotting) != {"dpi", "colors"}:
-        raise ValueError("plotting must contain only dpi and colors")
-
-    dpi = plotting["dpi"]
-    if type(dpi) is not int or dpi <= 0:
-        raise ValueError("plotting.dpi must be a positive integer")
-
-    colors = plotting["colors"]
-    if not isinstance(colors, dict) or set(colors) != {
-        "HyWater", "Sensor", "IrriWatch"
-    }:
-        raise ValueError("plotting.colors requires HyWater, Sensor, and IrriWatch")
-    if not all(
-        isinstance(color, str) and is_color_like(color)
-        for color in colors.values()
-    ):
-        raise ValueError("plotting.colors values must be valid Matplotlib colors")
-
-    return {"dpi": dpi, "colors": dict(colors)}
-
-
 def _parse_comparisons(
-    items: list[dict],
+    items: list[ComparisonConfig],
     season_start: date,
 ) -> tuple[Comparison, ...]:
-    
-    if not isinstance(items, list) or not items:
-        raise ValueError("comparisons must be a nonempty array of TOML tables")
-
     comparisons = []
     for item in items:
-        if not isinstance(item, dict):
-            raise ValueError("Each comparison must be a TOML table")
-        values = dict(item)
-        values.pop("baseline_date", None)
-        values.pop("baseline_dates", None)
-
-        if values.get("mode") == "cumulative":
-            values["baseline_date"] = season_start
-
+        values = item.model_dump()
+        values["baseline_date"] = season_start if item.mode == "cumulative" else None
         comparisons.append(Comparison(**values))
-
-    if len({item.name for item in comparisons}) != len(comparisons):
-        raise ValueError("Comparison names must be unique")
     return tuple(comparisons)
 
-def _settings_from_raw(raw: dict):
-    
-    required = {"input", "cleaning", "comparisons", "plotting"}
-    missing = required - set(raw)
-    if missing:
-        raise ValueError(
-            f"Missing required configuration sections: {', '.join(sorted(missing))}"
-        )
-
-    plotting = _parse_plotting(raw["plotting"])
-    
-    inputs = _parse_input(raw["input"])
-
-    if set(raw["cleaning"]) != {"duplicate_dates"}:
-        raise ValueError("cleaning must contain only duplicate_dates")
-    duplicate_dates = raw["cleaning"]["duplicate_dates"]
-    if duplicate_dates not in {"error", "mean"}:
-        raise ValueError("duplicate_dates must be 'error' or 'mean'")
-
-    season_start = raw["aws_downloader"]["START"]
-    if isinstance(season_start, str):
-        season_start = date.fromisoformat(season_start)
-    if type(season_start) is not date:
-        raise ValueError("aws_downloader.START must be a date")
-
+def settings_from_config(config: Config) -> Settings:
+    inputs = _parse_input(config.input.model_dump(exclude_none=True))
+    plotting = config.plotting.model_dump()
     comparisons = _parse_comparisons(
-        raw["comparisons"],
-        season_start,
+        config.comparisons,
+        config.aws_downloader.START,
     )
 
     return Settings(
         **inputs,
         **plotting,
-        duplicate_dates=duplicate_dates,
+        duplicate_dates=config.cleaning.duplicate_dates,
         comparisons=comparisons,
     )
-
-def settings_from_config(config: Config) -> Settings:
-    return _settings_from_raw(config.model_dump(exclude_none=True))
 
 def resolve_comparison(
     comparison: Comparison,

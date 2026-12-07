@@ -20,7 +20,6 @@ def main():
     #TODO create a .log file and save the logging output there for reference
     input_dir = Path(os.environ["INPUT_FOLDER"]) / "KGS"
     output_dir = Path(os.getenv("OUTPUT_FOLDER"))
-    config_path = Path(os.environ["CONFIG_TOML"])
 
     #TODO option to output fpaths from run_download to be used directly by run_csv_generation
     # instead of all the functions to find the files?

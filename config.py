@@ -1,14 +1,21 @@
 import tomllib
-
+from typing import Annotated
+from matplotlib.colors import is_color_like
 from pathlib import Path
 from datetime import date
 from typing import Literal, Self
+from downloaders.variable_mapping import get_data_type, MAPPINGS
+
 from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
     model_validator,
+    StringConstraints,
+    field_validator
 )
+NonEmpty = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+
 
 class BaseConfig(BaseModel):
     model_config = ConfigDict(
@@ -39,129 +46,117 @@ class InputConfig(BaseConfig):
         return self
 
 class AWSConfig(BaseConfig):
-    model_config = ConfigDict(extra="forbid")
-
-    PROJECT_ID: str
-    SEASON_ID: str
-    TILE_IDS: list[str]
+    PROJECT_ID: NonEmpty
+    SEASON_ID: NonEmpty
+    TILE_IDS: list[NonEmpty] = Field(min_length=1)
     START: date
     END: date
-    OVERWRITE: bool = False
-    DATA_EXTENSIONS: list[str]
-    DOWNLOAD_FULL_SEASON: bool = False
-    DATA_TO_DOWNLOAD: dict[str, list[str]]
-
-    @model_validator(mode="after")
-    def validate_project_id(self) -> Self:
-        if not self.PROJECT_ID.strip() or not self.SEASON_ID.strip():
-            raise ValueError("PROJECT_ID and SEASON_ID cannot be empty")
-        return self
-
-    @model_validator(mode="after")
-    def validate_tile_ids(self) -> Self:
-        if any(not tile_id for tile_id in self.TILE_IDS):
-            raise ValueError("TILE_IDS cannot be empty")
-        return self
+    OVERWRITE: bool = Field(default=False, strict=True)
+    DOWNLOAD_FULL_SEASON: bool = Field(default=False, strict=True)
+    DATA_EXTENSIONS: list[NonEmpty] = Field(min_length=1)
+    DATA_TO_DOWNLOAD: dict[str, list[str]] = Field(min_length=1)
 
     @model_validator(mode="after")
     def validate_dates(self) -> Self:
         if self.START > self.END:
             raise ValueError("START date cannot be after END date")
         return self
-    
-    @model_validator(mode="after")
-    def validate_data_to_download(self) -> Self:
-        if not self.DATA_TO_DOWNLOAD:
-            raise ValueError("DATA_TO_DOWNLOAD cannot be empty")
-        return self
 
-    @model_validator(mode="after")
-    def validate_data_extensions(self) -> Self:
-        if not self.DATA_EXTENSIONS:
-            raise ValueError("DATA_EXTENSIONS cannot be empty")
-        return self
-    
-    @model_validator(mode="after")
-    def validate_overwrite_download(self) -> Self:
-        if not isinstance(self.OVERWRITE, bool) or not isinstance(self.DOWNLOAD_FULL_SEASON, bool):
-            raise ValueError("OVERWRITE and DOWNLOAD_FULL_SEASON must be a boolean")
-        return self
+    @field_validator("DATA_TO_DOWNLOAD")
+    @classmethod
+    def validate_data_to_download(
+        cls, selections: dict[str, list[str]]
+    ) -> dict[str, list[str]]:
+        for category, variables in selections.items():
+            try:
+                known = MAPPINGS[get_data_type(category)][category]
+            except KeyError as error:
+                raise ValueError(f"Unknown category: {category!r}") from error
+
+            unknown = set(variables) - set(known) if known else set()
+            if unknown:
+                raise ValueError(f"Unknown variables for {category!r}: {sorted(unknown)}")
+        return selections
 
 class CSVGeneratorConfig(BaseConfig):
     model_config = ConfigDict(extra="forbid")
     EXTRA_STATS: bool = False
 
-    @model_validator(mode="after")
-    def validate_extra_stats(self) -> Self:
-        if not isinstance(self.EXTRA_STATS, bool):
-            raise ValueError("EXTRA_STATS must be a boolean")
-        return self
-
 class CleaningConfig(BaseConfig):
     model_config = ConfigDict(extra="forbid")
-    duplicate_dates: str
+    duplicate_dates: Literal["error", "mean"]
 
 
 
 Representation = Literal["daily_value", "daily_increment", "cumulative"]
 class ComparisonConfig(BaseConfig):
-    name: str
-    hw_column: str
-    sensor_column: str
+    name: NonEmpty
+    hw_column: NonEmpty
+    sensor_column: NonEmpty
+    iw_column: NonEmpty | None = None
     hw_representation: Representation
     sensor_representation: Representation
     mode: Literal["daily", "cumulative", "interval"]
-    iw_column: str | None = None
     iw_representation: Representation | None = None
-
-    @model_validator(mode="after")
-    def validate_hw_column(self) -> Self:
-        if not self.hw_column.strip():
-            raise ValueError("hw_column cannot be empty")
-        return self
-
-    @model_validator(mode="after")
-    def validate_sensor_column(self) -> Self:
-        if not self.sensor_column.strip():
-            raise ValueError("sensor_column cannot be empty")
-        return self
+    baseline_date: date | None = None
 
     @model_validator(mode="after")
     def validate_mode(self) -> Self:
-        if self.mode not in ["daily", "cumulative", "interval"]:
-            raise ValueError("mode must be one of 'daily', 'cumulative', or 'interval'")
+        representations = (
+            self.hw_representation,
+            self.sensor_representation,
+            self.iw_representation,
+        )
+
+        if self.mode == "interval":
+            if self.hw_representation != "daily_increment" or self.sensor_representation != "cumulative":
+                raise ValueError("Interval mode requires HW increments and a cumulative sensor")
+            if self.iw_representation == "daily_value":
+                raise ValueError("Interval mode requires IW increments or cumulative values")
+        elif self.mode == "daily":
+            if "cumulative" in representations:
+                raise ValueError("Daily mode cannot use cumulative values")
+        elif "daily_value" in representations:
+            raise ValueError("Cumulative mode cannot accumulate daily values")
+
         return self
 
 class PlottingConfig(BaseConfig):
     model_config = ConfigDict(extra="forbid")
 
-    dpi: int = 300
+    dpi: int = Field(default=300, gt=0, strict=True)
     colors: dict[str, str]
 
-    @model_validator(mode="after")
-    def validate_colors(self) -> Self:
-        if not isinstance(self.colors, dict):
-            raise ValueError("colors must be a dictionary")
-        return self
-
-    @model_validator(mode="after")
-    def validate_dpi(self) -> Self:
-        if not isinstance(self.dpi, int) or self.dpi <= 0:
-            raise ValueError("dpi must be a positive integer")
-        return self
-
+    @field_validator("colors")
+    @classmethod
+    def validate_colors(cls, colors: dict[str, str]) -> dict[str, str]:
+        if set(colors) != {"HyWater", "Sensor", "IrriWatch"}:
+            raise ValueError("colors requires HyWater, Sensor, and IrriWatch")
+        if not all(is_color_like(color) for color in colors.values()):
+            raise ValueError("colors must contain valid Matplotlib colors")
+        return colors
 
 class Config(BaseConfig):
     input: InputConfig
     aws_downloader: AWSConfig
     csv_generator: CSVGeneratorConfig
     cleaning: CleaningConfig
-    comparisons: list[ComparisonConfig]
+    comparisons: list[ComparisonConfig] = Field(min_length=1)
     plotting: PlottingConfig
 
     @classmethod
     def from_toml(cls, path: str | Path) -> Self:
         with Path(path).open("rb") as file:
             return cls.model_validate(tomllib.load(file))
+
+    @field_validator("comparisons")
+    @classmethod
+    def unique_comparison_names(
+        cls, comparisons: list[ComparisonConfig]
+    ) -> list[ComparisonConfig]:
+        names = [item.name for item in comparisons]
+        if len(names) != len(set(names)):
+            raise ValueError("Comparison names must be unique")
+        return comparisons
 
     
