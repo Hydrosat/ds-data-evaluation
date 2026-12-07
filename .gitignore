@@ -2,4 +2,3 @@
 .vscode/settings.json
 *.pyc
 __pycache__/
-*.lock
