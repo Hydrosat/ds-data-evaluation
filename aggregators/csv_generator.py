@@ -35,6 +35,26 @@ def find_vector_results(tile_dir: Path, tile_id: str) -> list[Path]:
     )
     return [path for path in files if path]
 
+def find_tif(tile_dir: Path, tile_id: str, category: str, variable: str, day: str) -> Path | None:
+    data_type = get_data_type(category)
+    name = f"{tile_id}_{variable}.tif" if data_type in PREFIXED_TYPES else f"{variable}.tif"
+    folder = tile_dir / data_type / category
+    if data_type != "static":
+        folder = folder / day
+    return latest_generation_file(folder, name)
+
+# TODO maybe change to find variables different than the downloaders? 
+# But it is meant to be run in sequence with the downloaders and accuracy metrics.
+def tif_variables(tile_dir: Path, tile_id: str, category: str, variables: list[str]) -> list[str]:
+    """Configured variables, or every downloaded tif of the category when none are listed."""
+    if variables:
+        return variables
+    data_type = get_data_type(category)
+    root = tile_dir / data_type / category
+    pattern = "generations/*/*.tif" if data_type == "static" else "*/generations/*/*.tif"
+    prefix = f"{tile_id}_" if data_type in PREFIXED_TYPES else ""
+    return sorted({p.stem.removeprefix(prefix) for p in root.glob(pattern)})
+
 
 def load_tile_fields(tile_dir: Path, tile_id: str) -> gpd.GeoDataFrame | None:
     """One row per field and day with the field-averaged variables and the field geometry."""
@@ -62,67 +82,6 @@ def load_tile_fields(tile_dir: Path, tile_id: str) -> gpd.GeoDataFrame | None:
     if "vegetation_cover" in attrs:
         attrs["vegetation_cover"] = attrs["vegetation_cover"] * 100
     return gpd.GeoDataFrame(attrs, geometry="geometry", crs=gdf.crs)
-
-# TODO maybe change to find variables different than the downloaders? 
-# But it is meant to be run in sequence with the downloaders and accuracy metrics.
-def tif_variables(tile_dir: Path, tile_id: str, category: str, variables: list[str]) -> list[str]:
-    """Configured variables, or every downloaded tif of the category when none are listed."""
-    if variables:
-        return variables
-    data_type = get_data_type(category)
-    root = tile_dir / data_type / category
-    pattern = "generations/*/*.tif" if data_type == "static" else "*/generations/*/*.tif"
-    prefix = f"{tile_id}_" if data_type in PREFIXED_TYPES else ""
-    return sorted({p.stem.removeprefix(prefix) for p in root.glob(pattern)})
-
-
-def find_tif(tile_dir: Path, tile_id: str, category: str, variable: str, day: str) -> Path | None:
-    data_type = get_data_type(category)
-    name = f"{tile_id}_{variable}.tif" if data_type in PREFIXED_TYPES else f"{variable}.tif"
-    folder = tile_dir / data_type / category
-    if data_type != "static":
-        folder = folder / day
-    return latest_generation_file(folder, name)
-
-
-def resolve_columns(
-    tile_dir: Path,
-    tile_id: str,
-    data_to_download: dict[str, list[str]],
-    reserved: set[str],
-) -> list[tuple[str, str, str]]:
-    """(category, variable, column_name); the category is prefixed only when the variable name is the same across categories."""
-    pairs = [
-        (category, variable)
-        for category, variables in data_to_download.items()
-        if category != VECTOR_CATEGORY
-        for variable in tif_variables(tile_dir, tile_id, category, variables)
-    ]
-    categories: dict[str, list[str]] = {}
-    for category, variable in pairs:
-        categories.setdefault(variable, []).append(category)
-
-    columns = []
-    for category, variable in pairs:
-        ambiguous = len(categories[variable]) > 1
-        clashes_with_parquet = variable in reserved
-        if ambiguous and categories[variable][0] == category:  # warn once per variable
-            logger.warning(
-                "Variable %r exists in several categories (%s); columns are prefixed with the category",
-                variable,
-                ", ".join(categories[variable]),
-            )
-        if clashes_with_parquet:
-            logger.warning(
-                "Variable %r from %s has the same name as a geoparquet column; "
-                "column is prefixed with the category",
-                variable,
-                category,
-            )
-        name = f"{category}_{variable}" if ambiguous or clashes_with_parquet else variable
-        columns.append((category, variable, name))
-    return columns
-
 
 def zonal_columns(
     fields: gpd.GeoDataFrame, tif: Path, column: str, extra_stats: bool = False
