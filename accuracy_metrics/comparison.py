@@ -1,7 +1,10 @@
+"""
+Functions for preparing and comparing model and measured time series data.
+"""
 import numpy as np
 import pandas as pd
+from config import ComparisonConfig
 
-from accuracy_metrics.comparison_config import Comparison
 
 
 class IncompleteDailyIncrementsError(ValueError):
@@ -40,7 +43,7 @@ def _accumulate_daily(
 def prepare_series(
     series: pd.Series,
     representation: str,
-    comparison: Comparison,
+    comparison: ComparisonConfig,
 ) -> pd.Series:
     """Prepare daily values or cumulative totals, including the baseline day.
 
@@ -77,7 +80,7 @@ def prepare_series(
 def prepare_comparison(
     model: pd.Series,
     measured: pd.Series,
-    comparison: Comparison,
+    comparison: ComparisonConfig,
 ) -> pd.DataFrame:
     """Pair daily/cumulative readings, or compare one sensor-counter interval.
 

@@ -1,3 +1,6 @@
+"""
+The actual equations for accuracy metrics for evaluating model performance against measured data.
+"""
 import numpy as np
 import pandas as pd
 import logging

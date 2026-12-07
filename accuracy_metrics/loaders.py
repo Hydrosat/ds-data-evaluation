@@ -1,3 +1,6 @@
+"""
+Loaders for reading and cleaning CSV files containing sensor and hardware data.
+"""
 import pandas as pd
 import numpy as np
 import logging

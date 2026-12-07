@@ -1,3 +1,6 @@
+"""
+CSV generator for aggregating and processing geospatial and raster data.
+"""
 import logging
 import os
 from pathlib import Path

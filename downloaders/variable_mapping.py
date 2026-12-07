@@ -1,3 +1,7 @@
+"""
+Variable mappings for different data categories used in the downloaders.
+"""
+
 # Set to True variables you want to download
 
 static = {

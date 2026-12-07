@@ -1,3 +1,8 @@
+"""Configuration for input, AWS, CSV generation, cleaning, comparison, and plotting.
+
+This module defines Pydantic models for validating and managing configuration
+settings used throughout the data evaluation workflow.
+"""
 import tomllib
 from typing import Annotated
 from matplotlib.colors import is_color_like
@@ -119,6 +124,23 @@ class ComparisonConfig(BaseConfig):
         elif "daily_value" in representations:
             raise ValueError("Cumulative mode cannot accumulate daily values")
 
+        if self.mode in {"daily", "interval"} and self.baseline_date is not None:
+            raise ValueError(f"{self.mode} mode does not use a baseline date")
+
+        return self
+
+    def validate_ready(self) -> Self:
+        representations = (
+            self.hw_representation,
+            self.sensor_representation,
+            self.iw_representation,
+        )
+        if (
+            self.mode == "cumulative"
+            and "daily_increment" in representations
+            and self.baseline_date is None
+        ):
+            raise ValueError("Accumulating daily increments requires baseline_date")
         return self
 
 class PlottingConfig(BaseConfig):

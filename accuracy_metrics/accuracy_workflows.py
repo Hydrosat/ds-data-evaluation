@@ -1,3 +1,6 @@
+"""
+Accuracy calculations for processing input data, calculating accuracy metrics, and generating plots.
+"""
 import logging
 from pathlib import Path
 import pandas as pd
