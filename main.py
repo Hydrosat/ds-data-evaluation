@@ -3,7 +3,7 @@ from pathlib import Path
 
 from accuracy_metrics.accuracy_workflows import run_accuracy
 from config import settings_from_config
-from aggregators.csv_generator import run_csv_generation
+from aggregators.aggregation import run_csv_generation
 from downloaders.aws_downloaders import run_download
 from config import Config
 import argparse

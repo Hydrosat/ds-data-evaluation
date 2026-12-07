@@ -96,171 +96,158 @@ def find_csv(folder: Path, prefixes: tuple[str, ...]) -> Path:
 
     return path
 
+def load_field_data(folder: Path, settings: Settings):
+    """Load HW, sensor, and optional IW data for one field."""
+    hw_path = find_source_file(folder, (settings.hw_prefix,))
+    if hw_path is None:
+        logger.info("Skipping folder without HW CSV: %s", folder)
+        return None
 
-def run_accuracy(
-    input_dir: Path,
-    output_dir: Path,
-    settings: Settings,
-) -> dict[str, Path]:
-    if not input_dir.is_dir():
-        raise FileNotFoundError(input_dir)
+    sensor_path = find_source_file(folder, settings.sensor_prefixes)
+    if sensor_path is None:
+        logger.warning("%s: no sensor CSV found; skipping field", folder.name)
+        return None
 
-    observation_frames = []
-    paths = {}
-    iw_columns = {
-        item.name: item.iw_column or item.hw_column
-        for item in settings.comparisons
-    }
+    hw = read_clean_csv(
+        hw_path,
+        settings.hw_date_column,
+        sorted({item.hw_column for item in settings.comparisons}),
+        settings.duplicate_dates,
+    )
+    sensor = read_clean_csv(
+        sensor_path,
+        settings.sensor_date_column,
+        sorted({item.sensor_column for item in settings.comparisons}),
+        settings.duplicate_dates,
+    )
 
-    for folder in sorted(input_dir.iterdir()):
-        if not folder.is_dir():
-            continue
-
-        hw_path = find_source_file(folder, (settings.hw_prefix.lower(),))
-        if hw_path is None:
-            logger.info("Skipping non-source folder without HW CSVs: %s", folder)
-            continue
-
-        sensor_path = find_csv(folder, settings.sensor_prefixes)
-        if sensor_path is None:
-            continue
-
-        hw = read_clean_csv(
-            hw_path,
-            settings.hw_date_column,
-            sorted({item.hw_column for item in settings.comparisons}),
-            settings.duplicate_dates,
-        )
-        sensor = read_clean_csv(
-            sensor_path,
-            settings.sensor_date_column,
-            sorted({item.sensor_column for item in settings.comparisons}),
-            settings.duplicate_dates,
-        )
-
-        iw = None
-        if settings.include_iw:
-            iw_path = find_source_file(folder, (settings.iw_prefix.lower(),))
-            if iw_path is None:
-                logger.warning(
-                    "%s: IW requested but no %s CSV found; continuing without IW",
-                    folder.name,
-                    settings.iw_prefix,
-                )
-            else:
-                iw = read_clean_csv(
-                    iw_path,
-                    settings.iw_date_column,
-                    sorted(set(iw_columns.values())),
-                    settings.duplicate_dates,
-                )
-
-        for item in settings.comparisons:
-            missing = []
-
-            if item.hw_column not in hw.columns:
-                missing.append(f"HW column {item.hw_column!r}")
-
-            if item.sensor_column not in sensor.columns:
-                missing.append(f"sensor column {item.sensor_column!r}")
-
-            if missing:
-                logger.warning(
-                    "%s / %s: skipping comparison; missing %s",
-                    folder.name,
-                    item.name,
-                    ", ".join(missing),
-                )
-                continue
-            if item is None:
-                continue
-
-            aligned = prepare_comparison(
-                hw[item.hw_column],
-                sensor[item.sensor_column],
-                item,
-            )
-
-            # Continue with the existing accuracy calculation.
-            aligned["SAT_Accuracy"] = relative_accuracy(
-                aligned["Model"], aligned["Measured"]
-            )
-            aligned["MAPE"] = mape(
-                aligned["Model"], aligned["Measured"]
-            )
-            aligned["Field_ID"] = folder.name
-            aligned["Comparison"] = item.name
-            aligned["Mode"] = item.mode
-            observation_frames.append(aligned.reset_index(names="Date"))
-
-            iw_series = None
-            if iw is not None:
-                iw_column = iw_columns[item.name]
-                if iw_column not in iw.columns:
-                    logger.warning(
-                        "%s / %s: IW column %r missing; plotting without IW",
-                        folder.name,
-                        item.name,
-                        iw_column,
-                    )
-                else:
-                    iw_series = iw[iw_column]
-
-            plot_path = save_variable_plot(
-                hw[item.hw_column],
-                sensor[item.sensor_column],
-                item,
+    iw = None
+    if settings.include_iw:
+        iw_path = find_source_file(folder, (settings.iw_prefix,))
+        if iw_path is None:
+            logger.warning(
+                "%s: IW requested but no %s CSV found",
                 folder.name,
-                output_dir / "plots",
-                iw=iw_series,
-                dpi=settings.dpi,
-                colors=settings.colors,
-
+                settings.iw_prefix,
             )
-            if plot_path is not None:
-                paths[f"plot:{folder.name}:{item.name}"] = plot_path
+        else:
+            iw_columns = {
+                item.iw_column or item.hw_column
+                for item in settings.comparisons
+            }
+            iw = read_clean_csv(
+                iw_path,
+                settings.iw_date_column,
+                sorted(iw_columns),
+                settings.duplicate_dates,
+            )
 
-            if (
-                item.hw_column == "evapotranspiration_actual"
-                and item.mode == "daily"
-                and item.hw_representation == "daily_increment"
-                and item.sensor_representation == "daily_increment"
-            ):
-                cumulative_path = save_cumulative_plot(
-                    hw[item.hw_column],
-                    sensor[item.sensor_column],
-                    item,
-                    folder.name,
-                    output_dir / "plots",
-                    iw=iw_series,
-                    dpi=settings.dpi,
-                    colors=settings.colors,
-                )
-                if cumulative_path is not None:
-                    paths[f"plot:{folder.name}:{item.name}:cumulative"] = cumulative_path
+    return hw, sensor, iw
 
-    if observation_frames:
-        observations = pd.concat(observation_frames, ignore_index=True)
-    else:
-        logger.warning(
-            "No comparison results produced in %s; writing empty output tables",
-            input_dir,
+def process_comparison(folder, hw, sensor, iw, item, settings, output_dir):
+    """Calculate metrics and create plots for one field comparison."""
+    
+    plot_dir = output_dir / "plots"
+    plot_dir.mkdir(parents=True, exist_ok=True)
+    
+    missing = [
+        label
+        for label, column, frame in (
+            ("HW", item.hw_column, hw),
+            ("sensor", item.sensor_column, sensor),
         )
-        observations = pd.DataFrame({
-            "Date": pd.Series(dtype="datetime64[ns]"),
-            "Model": pd.Series(dtype=float),
-            "Measured": pd.Series(dtype=float),
-            "SAT_Accuracy": pd.Series(dtype=float),
-            "MAPE": pd.Series(dtype=float),
-            "Field_ID": pd.Series(dtype=str),
-            "Comparison": pd.Series(dtype=str),
-            "Mode": pd.Series(dtype=str),
-        })
+        if column not in frame.columns
+    ]
+    if missing:
+        logger.warning(
+            "%s / %s: missing %s column(s); skipping comparison",
+            folder.name,
+            item.name,
+            ", ".join(missing),
+        )
+        return None, {}
+
+    aligned = prepare_comparison(
+        hw[item.hw_column],
+        sensor[item.sensor_column],
+        item,
+    )
+    aligned["SAT_Accuracy"] = relative_accuracy(
+        aligned["Model"], aligned["Measured"]
+    )
+    aligned["MAPE"] = mape(aligned["Model"], aligned["Measured"])
+    aligned["Field_ID"] = folder.name
+    aligned["Comparison"] = item.name
+    aligned["Mode"] = item.mode
+    observations = aligned.reset_index(names="Date")
+
+    iw_series = None
+    if iw is not None:
+        iw_column = item.iw_column or item.hw_column
+        if iw_column in iw.columns:
+            iw_series = iw[iw_column]
+        else:
+            logger.warning(
+                "%s / %s: IW column %r missing; plotting without IW",
+                folder.name,
+                item.name,
+                iw_column,
+            )
+
+    plot_args = {
+        "iw": iw_series,
+        "dpi": settings.dpi,
+        "colors": settings.colors,
+    }
+    
+    paths = {}
+    plot_path = save_variable_plot(
+        hw[item.hw_column],
+        sensor[item.sensor_column],
+        item,
+        folder.name,
+        plot_dir,
+        **plot_args,
+    )
+    if plot_path:
+        paths[f"plot:{folder.name}:{item.name}"] = plot_path
+
+    is_daily_et = (
+        item.hw_column == "evapotranspiration_actual"
+        and item.mode == "daily"
+        and item.hw_representation == "daily_increment"
+        and item.sensor_representation == "daily_increment"
+    )
+    if is_daily_et:
+        cumulative_path = save_cumulative_plot(
+            hw[item.hw_column],
+            sensor[item.sensor_column],
+            item,
+            folder.name,
+            plot_dir,
+            **plot_args,
+        )
+        if cumulative_path:
+            paths[f"plot:{folder.name}:{item.name}:cumulative"] = cumulative_path
+
+    return observations, paths
+
+def summarize_observations(observations):
+    """Return per-field and overall summary tables."""
+    if observations.empty:
+        empty_fields = pd.DataFrame(columns=[
+            "Field_ID", "Comparison", "Mode",
+            "SAT_Observations_Used", "MAPE_Observations_Used",
+            "Mean_SAT_Accuracy", "Mean_MAPE",
+        ])
+        empty_summary = pd.DataFrame(columns=[
+            "Comparison", "Mode", "Fields_Used",
+            "Median_SAT_Accuracy", "Median_MAPE",
+        ])
+        return empty_fields, empty_summary
 
     fields = (
-        observations.groupby(
-            ["Field_ID", "Comparison", "Mode"], as_index=False
-        )
+        observations.groupby(["Field_ID", "Comparison", "Mode"], as_index=False)
         .agg(
             SAT_Observations_Used=("SAT_Accuracy", "count"),
             MAPE_Observations_Used=("MAPE", "count"),
@@ -277,6 +264,47 @@ def run_accuracy(
             Median_MAPE=("Mean_MAPE", "median"),
         )
     )
+    return fields, summary
+
+def run_accuracy(
+    input_dir: Path,
+    output_dir: Path,
+    settings: Settings,
+) -> dict[str, Path]:
+    if not input_dir.is_dir():
+        raise FileNotFoundError(input_dir)
+
+
+
+    observations = []
+    paths = {}
+
+    for folder in sorted(input_dir.iterdir()):
+        if not folder.is_dir():
+            continue
+
+        field_data = load_field_data(folder, settings)
+        if field_data is None:
+            continue
+
+        hw, sensor, iw = field_data
+        for item in settings.comparisons:
+            result, plot_paths = process_comparison(
+                folder, hw, sensor, iw, item, settings, output_dir
+            )
+            if result is not None:
+                observations.append(result)
+            paths.update(plot_paths)
+
+    observations = (
+        pd.concat(observations, ignore_index=True)
+        if observations
+        else pd.DataFrame(columns=[
+            "Date", "Model", "Measured", "SAT_Accuracy", "MAPE",
+            "Field_ID", "Comparison", "Mode",
+        ])
+    )
+    fields, summary = summarize_observations(observations)
 
     output_dir.mkdir(parents=True, exist_ok=True)
     for name, frame in (

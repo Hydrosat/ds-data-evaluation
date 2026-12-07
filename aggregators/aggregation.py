@@ -100,6 +100,44 @@ def zonal_columns(
         result[f"{column}_valid_pixel_count"] = stats["count"]
     return result
 
+def resolve_columns(
+    tile_dir: Path,
+    tile_id: str,
+    data_to_download: dict[str, list[str]],
+    reserved: set[str],
+) -> list[tuple[str, str, str]]:
+    """(category, variable, column_name); the category is prefixed only when the variable name is the same across categories."""
+    pairs = [
+        (category, variable)
+        for category, variables in data_to_download.items()
+        if category != VECTOR_CATEGORY
+        for variable in tif_variables(tile_dir, tile_id, category, variables)
+    ]
+    categories: dict[str, list[str]] = {}
+    for category, variable in pairs:
+        categories.setdefault(variable, []).append(category)
+
+    columns = []
+    for category, variable in pairs:
+        ambiguous = len(categories[variable]) > 1
+        clashes_with_parquet = variable in reserved
+        if ambiguous and categories[variable][0] == category:  # warn once per variable
+            logger.warning(
+                "Variable %r exists in several categories (%s); columns are prefixed with the category",
+                variable,
+                ", ".join(categories[variable]),
+            )
+        if clashes_with_parquet:
+            logger.warning(
+                "Variable %r from %s has the same name as a geoparquet column; "
+                "column is prefixed with the category",
+                variable,
+                category,
+            )
+        name = f"{category}_{variable}" if ambiguous or clashes_with_parquet else variable
+        columns.append((category, variable, name))
+    return columns
+
 
 def add_zonal_stats(
     fields: gpd.GeoDataFrame,
