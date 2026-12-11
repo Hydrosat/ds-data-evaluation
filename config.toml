@@ -1,0 +1,82 @@
+[input]
+hw_prefix = "HW_"
+sensor_prefixes = ["sensor_", "sensors_"]
+hw_date_column = "result_date"
+sensor_date_column = "date"
+include_iw = false
+iw_prefix = "IW_"
+iw_date_column = "date"
+
+
+[aws_downloader]
+PROJECT_ID = "kazakhstan-zhambyl-08beff9a" 
+SEASON_ID = "2026-05-01-2026-11-30-01-a12fe1"
+TILE_IDS = ["utm_20km_z42N_r238_c10"]
+
+DOWNLOAD_FULL_SEASON = true
+START = 2026-05-01  
+END = 2026-09-30
+OVERWRITE = false  # true to redownload all files
+
+DATA_EXTENSIONS = [".tif", ".zarr", ".geoparquet"]
+
+[aws_downloader.DATA_TO_DOWNLOAD]
+# list category = [variable_name] 
+# empty list means all variables of the category will be downloaded
+# terrain = []
+water-balance = ["applied-water", "evapotranspiration-actual-daily"]
+# thermal-energy-balance = ["swp-soil-moisture", ]
+vector-results = []  # geoparquet products (e.g. WTR_TRCK), all downloaded
+
+[csv_generator]
+# true to get min, max and valid_pixel_count for the variables computed from tifs (zonal stats); false writes only the mean
+EXTRA_STATS = false
+
+[cleaning]
+duplicate_dates = "error"
+
+[[comparisons]]
+name = "Applied Water"
+hw_column = "applied_water"
+iw_column = "applied_water"
+sensor_column = "Applied Water"
+hw_representation = "daily_increment"
+iw_representation = "daily_increment"
+sensor_representation = "cumulative"
+mode = "interval"
+
+[[comparisons]]
+name = "Fresh Yield"
+hw_column = "fresh_yield"
+sensor_column = "Yield [kg/ha]"
+hw_representation = "cumulative"
+sensor_representation = "cumulative"
+mode = "cumulative"
+
+[[comparisons]]
+name = "Daily ETa"
+hw_column = "evapotranspiration_actual"
+iw_column = "actual_evapotranspiration"
+sensor_column = "Actual Evapotranspiration"
+hw_representation = "daily_increment"
+sensor_representation = "daily_increment"
+mode = "daily"
+
+[[comparisons]]
+name = "DMP"
+hw_column = "dry_matter_production"
+sensor_column = "Dry Matter"
+iw_column = "crop_production_above_cumulative"
+iw_representation = "cumulative"
+hw_representation = "daily_increment"
+sensor_representation = "cumulative"
+mode = "cumulative"
+
+
+[plotting]
+dpi = 200
+
+[plotting.colors]
+HyWater = "#2463EB"
+IrriWatch = "#16A085"
+Sensor = "#F97316"
