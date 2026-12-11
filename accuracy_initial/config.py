@@ -9,7 +9,7 @@ from matplotlib.colors import is_color_like
 from pathlib import Path
 from datetime import date
 from typing import Literal, Self
-from downloaders.variable_mapping import get_data_type, MAPPINGS
+from accuracy_initial.downloaders.variable_mapping import get_data_type, MAPPINGS
 from dataclasses import dataclass
 
 from pydantic import (

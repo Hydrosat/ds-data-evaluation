@@ -10,12 +10,12 @@ from datetime import date
 import boto3
 from botocore.config import Config
 from concurrent.futures import ThreadPoolExecutor
-from config import AWSConfig
+from accuracy_initial.config import AWSConfig
 
 from dotenv import load_dotenv
 load_dotenv()
 
-from downloaders.variable_mapping import MAPPINGS, get_data_type
+from accuracy_initial.downloaders.variable_mapping import MAPPINGS, get_data_type
 
 
 @dataclass(frozen=True)

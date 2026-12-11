@@ -9,9 +9,9 @@ import matplotlib.dates as mdates
 import matplotlib.pyplot as plt
 import pandas as pd
 
-from accuracy_metrics.accuracy_metrics import rmse
-from accuracy_metrics.comparison import IncompleteDailyIncrementsError, prepare_series
-from config import ComparisonConfig
+from accuracy_initial.accuracy_metrics.accuracy_metrics import rmse
+from accuracy_initial.accuracy_metrics.comparison import IncompleteDailyIncrementsError, prepare_series
+from accuracy_initial.config import ComparisonConfig
 
 logger = logging.getLogger(__name__)
 

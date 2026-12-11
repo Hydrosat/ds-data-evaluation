@@ -3,7 +3,7 @@ Functions for preparing and comparing model and measured time series data.
 """
 import numpy as np
 import pandas as pd
-from config import ComparisonConfig
+from accuracy_initial.config import ComparisonConfig
 
 
 

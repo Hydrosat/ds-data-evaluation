@@ -1,11 +1,11 @@
 import logging
 from pathlib import Path
 
-from accuracy_metrics.accuracy_workflows import run_accuracy
-from config import settings_from_config
-from aggregators.aggregation import run_csv_generation
-from downloaders.aws_downloaders import run_download
-from config import Config
+from accuracy_initial.accuracy_metrics.accuracy_workflows import run_accuracy
+from accuracy_initial.config import settings_from_config
+from accuracy_initial.aggregators.aggregation import run_csv_generation
+from accuracy_initial.downloaders.aws_downloaders import run_download
+from accuracy_initial.config import Config
 import argparse
 
 import dotenv
