@@ -29,11 +29,11 @@ def main():
         run_download(config.aws_downloader)
 
     if args.step in ("all", "aggregate"):
-        input_dir = Path(os.environ["INPUT_FOLDER"]) / "KGS"
+        input_dir = Path(os.environ["INPUT_FOLDER"]) 
         run_csv_generation(config, input_dir)
 
     if args.step in ("all", "accuracy"):
-        input_dir = Path(os.environ["INPUT_FOLDER"]) / "KGS"
+        input_dir = Path(os.environ["INPUT_FOLDER"])
         output_dir = Path(os.environ["OUTPUT_FOLDER"])
         outputs = run_accuracy(
             input_dir, output_dir, settings_from_config(config)
