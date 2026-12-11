@@ -5,10 +5,10 @@ import logging
 from pathlib import Path
 import pandas as pd
 import numpy as np
-from accuracy_metrics.accuracy_metrics import relative_accuracy, mape
-from plotting.accuracy_plots import save_cumulative_plot, save_variable_plot
-from accuracy_metrics.comparison import prepare_comparison
-from config import Settings
+from accuracy_initial.accuracy_metrics.accuracy_metrics import relative_accuracy, mape
+from accuracy_initial.plotting.accuracy_plots import save_cumulative_plot, save_variable_plot
+from accuracy_initial.accuracy_metrics.comparison import prepare_comparison
+from accuracy_initial.config import Settings
 
 logger = logging.getLogger(__name__)
 

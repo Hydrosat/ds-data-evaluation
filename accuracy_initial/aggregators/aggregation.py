@@ -4,13 +4,13 @@ CSV generator for aggregating and processing geospatial and raster data.
 import logging
 import os
 from pathlib import Path
-from config import Config
+from accuracy_initial.config import Config
 import geopandas as gpd
 import pandas as pd
 import rasterio
 from rasterstats import zonal_stats
 
-from downloaders.variable_mapping import get_data_type
+from accuracy_initial.downloaders.variable_mapping import get_data_type
 
 logger = logging.getLogger(__name__)
 
